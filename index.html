@@ -3,606 +3,493 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RefugeStudio — Prototype</title>
+  <title>PetRelay — Mobile</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .phone-frame {
-      max-width: 390px;
-      margin: 0 auto;
-      border: 10px solid #1e293b;
-      border-radius: 36px;
-      overflow: hidden;
-      background: #f8fafc;
-      box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.25);
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media (min-width: 640px) {
+      .mobile-shell {
+        max-width: 410px;
+        height: 820px;
+        margin: 24px auto;
+        border: 10px solid #0f172a;
+        border-radius: 38px;
+        box-shadow: 0 24px 50px -18px rgba(15, 23, 42, 0.35);
+      }
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body class="bg-slate-200 text-slate-900 sm:min-h-screen sm:flex sm:items-center sm:justify-center">
 
-  <!-- Barre de navigation du prototype -->
-  <header class="bg-slate-900 text-white sticky top-0 z-50 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <span class="text-xl">🐾</span>
-        <div>
-          <h1 class="font-bold leading-tight">RefugeStudio <span class="text-xs font-normal bg-emerald-600 px-2 py-0.5 rounded-full ml-1">Prototype V1</span></h1>
-          <p class="text-[11px] text-slate-400">Données fictives uniquement • Séparation RGPD Public / Interne</p>
+  <div class="mobile-shell w-full h-dvh bg-slate-50 flex flex-col overflow-hidden relative">
+
+    <!-- EN-TÊTE -->
+    <header id="app-header" class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="header-badge" class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">🐾</div>
+        <div class="min-w-0">
+          <h1 id="header-title" class="font-bold text-base leading-tight truncate">PetRelay</h1>
+          <p id="header-sub" class="text-[11px] text-slate-500 truncate">Refuges partenaires</p>
         </div>
       </div>
+      <div id="header-actions" class="flex items-center gap-1.5 shrink-0"></div>
+    </header>
 
-      <div class="flex bg-slate-800 p-1 rounded-xl gap-1" role="tablist">
-        <button onclick="switchView('vitrine')" id="tab-vitrine" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">1. Mobile Vitrine</button>
-        <button onclick="switchView('terrain')" id="tab-terrain" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">2. Mobile Terrain</button>
-        <button onclick="switchView('pc')" id="tab-pc" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">3. PC Validation</button>
+    <!-- CONTENU -->
+    <main id="app-main" class="flex-1 overflow-y-auto p-3.5 pb-24 space-y-3.5"></main>
+
+    <!-- BARRE BAS (REFUGE ACTIF) -->
+    <nav id="bottom-nav" class="hidden bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-3 gap-1 shrink-0"></nav>
+
+    <!-- FICHE ANIMAL PLEIN ÉCRAN -->
+    <div id="detail-sheet" class="hidden fixed inset-0 z-40 sm:absolute bg-slate-50 flex flex-col">
+      <div class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+        <button onclick="closeDetail()" class="text-sm font-semibold text-slate-700">← Retour</button>
+        <span class="text-xs font-medium text-slate-400">Fiche compagnon</span>
+        <span class="w-12"></span>
       </div>
+      <div id="detail-body" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <div id="detail-footer" class="bg-white border-t border-slate-200 p-3"></div>
     </div>
-  </header>
 
-  <main class="max-w-7xl mx-auto px-4 py-6">
-
-    <!-- ================= VUE 1 : MOBILE VITRINE (PUBLIC) ================= -->
-    <section id="view-vitrine" class="hidden">
-      <div class="text-center mb-4">
-        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full">Zone Publique • Sans compte</span>
-        <p class="text-sm text-slate-500 mt-1">Aucun badge FA ni donnée médicale privée n’est exposé ici.</p>
-      </div>
-
-      <div class="phone-frame flex flex-col h-[700px]">
-        <!-- En-tête mobile -->
-        <div class="bg-white px-4 pt-4 pb-3 border-b border-slate-200">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold text-lg text-slate-900">Adopter un compagnon</h2>
-            <span class="text-xs text-slate-500">Refuge de démo</span>
-          </div>
-          <!-- Filtres -->
-          <div class="flex gap-1.5 overflow-x-auto pb-1">
-            <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-white whitespace-nowrap">Tous</button>
-            <button onclick="setFilter('Chien')" data-filter="Chien" class="filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap">🐶 Chiens</button>
-            <button onclick="setFilter('Chat')" data-filter="Chat" class="filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap">🐱 Chats</button>
-            <button onclick="setFilter('need')" data-filter="need" class="filter-btn px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 whitespace-nowrap">⚡ Besoins urgents</button>
-          </div>
+    <!-- MODALE DEMANDE DE VISITE -->
+    <div id="visit-sheet" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-900/55 flex items-end">
+      <form onsubmit="submitVisit(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 id="visit-title" class="font-bold text-base">Demander une visite</h3>
+          <button type="button" onclick="closeVisit()" class="text-slate-400 text-xl leading-none">&times;</button>
         </div>
-
-        <!-- Liste des animaux adoptables -->
-        <div id="vitrine-list" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
-      </div>
-    </section>
-
-    <!-- ================= VUE 2 : MOBILE TERRAIN (BÉNÉVOLES / FA) ================= -->
-    <section id="view-terrain" class="hidden">
-      <div class="text-center mb-4">
-        <span class="text-xs font-semibold uppercase tracking-wider text-blue-700 bg-blue-100 px-3 py-1 rounded-full">Zone Interne Mobile • Bénévole / FA</span>
-        <p class="text-sm text-slate-500 mt-1">Tâches du jour, passations et check-in rapide. Les badges internes restent masqués.</p>
-      </div>
-
-      <div class="phone-frame flex flex-col h-[700px]">
-        <div class="bg-slate-900 text-white px-4 pt-4 pb-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-[11px] text-slate-400">Connecté en tant que</p>
-              <h2 class="font-bold">Camille (Bénévole & FA)</h2>
-            </div>
-            <span class="text-xs bg-slate-700 px-2 py-1 rounded-lg">Aujourd'hui</span>
-          </div>
-        </div>
-
-        <div id="terrain-content" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
-
-        <!-- Navigation basse -->
-        <div class="bg-white border-t border-slate-200 flex justify-around py-2 text-xs font-medium">
-          <button onclick="switchTerrainTab('tasks')" id="ttab-tasks" class="flex flex-col items-center gap-0.5 text-blue-600"><span>📋</span>Aujourd'hui</button>
-          <button onclick="switchTerrainTab('checkin')" id="ttab-checkin" class="flex flex-col items-center gap-0.5 text-slate-500"><span>➕</span>Check-in</button>
-          <button onclick="switchTerrainTab('fa')" id="ttab-fa" class="flex flex-col items-center gap-0.5 text-slate-500"><span>🏡</span>Mon espace FA</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= VUE 3 : PC VALIDATION (COORDINATION) ================= -->
-    <section id="view-pc" class="hidden">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="text-xs font-semibold uppercase tracking-wider text-purple-700 bg-purple-100 px-3 py-1 rounded-full">Zone Coordination PC • Accès restreint</span>
-          <h2 class="text-xl font-bold text-slate-900 mt-1">Validation humaine des adoptions & pilotage</h2>
-        </div>
-        <div class="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-lg">
-          Zéro « statut rouge » automatique • Toute décision est humaine et tracée
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Colonne gauche : file d'attente -->
-        <div class="lg:col-span-4 space-y-4">
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <h3 class="font-bold text-slate-900 mb-3 flex items-center justify-between">
-              <span>Demandes d'adoption</span>
-              <span id="pc-req-count" class="text-xs bg-slate-100 px-2 py-0.5 rounded-full">0</span>
-            </h3>
-            <div id="pc-requests-list" class="space-y-2"></div>
-          </div>
-
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <h3 class="font-bold text-slate-900 mb-2">⚠️ Créneaux vacants / Absences</h3>
-            <div id="pc-open-shifts" class="space-y-2 text-sm"></div>
-          </div>
-        </div>
-
-        <!-- Centre : dossier de validation -->
-        <div class="lg:col-span-5">
-          <div id="pc-detail-panel" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-            <p class="text-slate-500 text-sm">Sélectionne une demande à gauche pour ouvrir le dossier de décision.</p>
-          </div>
-        </div>
-
-        <!-- Droite : dépendances & journal -->
-        <div class="lg:col-span-3 space-y-4">
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <h3 class="font-bold text-slate-900 mb-2">Checklist animaux</h3>
-            <div id="pc-animals-status" class="space-y-2 text-sm"></div>
-          </div>
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <h3 class="font-bold text-slate-900 mb-2">Journal d'audit (PC)</h3>
-            <div id="pc-audit-log" class="space-y-1.5 text-xs text-slate-600 max-h-48 overflow-y-auto"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Modale Demande de visite (Vitrine) -->
-  <div id="visit-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
-      <div class="flex justify-between items-center mb-3">
-        <h3 class="font-bold text-lg" id="modal-animal-title">Demander une visite</h3>
-        <button onclick="closeVisitModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
-      </div>
-      <form onsubmit="submitVisitRequest(event)" class="space-y-3 text-sm">
-        <input type="hidden" id="modal-animal-id" />
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Votre nom complet</label>
-          <input required id="req-name" type="text" placeholder="Ex. Marc Dupont" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Contact (e-mail ou téléphone)</label>
-          <input required id="req-contact" type="text" placeholder="marc@exemple.fr" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Votre foyer en 1 ligne</label>
-          <input required id="req-fit" type="text" placeholder="Ex. Appartement, télétravail, pas d'autre animal" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Créneau souhaité</label>
-          <select id="req-slot" class="w-full border border-slate-300 rounded-lg px-3 py-2">
-            <option>Samedi 10h - 12h</option>
-            <option>Samedi 14h - 17h</option>
-            <option>Mercredi 14h - 16h</option>
-          </select>
-        </div>
-        <label class="flex items-start gap-2 text-xs text-slate-500 pt-1">
-          <input type="checkbox" required class="mt-0.5" />
-          <span>J'accepte que ces informations soient utilisées uniquement pour traiter ma demande de rencontre (suppression automatique après clôture).</span>
-        </label>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeVisitModal()" class="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Annuler</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700">Envoyer la demande</button>
-        </div>
+        <input type="hidden" id="visit-animal-id" />
+        <input required id="visit-name" type="text" placeholder="Votre nom" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+        <input required id="visit-contact" type="text" placeholder="E-mail ou téléphone" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+        <input required id="visit-fit" type="text" placeholder="Foyer (ex. appartement, télétravail)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+        <select id="visit-slot" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+          <option>Samedi 10h - 12h</option>
+          <option>Samedi 14h - 17h</option>
+          <option>Mercredi 14h - 16h</option>
+        </select>
+        <button id="visit-submit" type="submit" class="w-full py-3 rounded-xl text-white font-semibold text-sm">Envoyer la demande</button>
       </form>
     </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 sm:absolute bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg z-50 whitespace-nowrap"></div>
   </div>
 
-  <!-- Notification Toast -->
-  <div id="toast" class="fixed bottom-4 right-4 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg hidden z-50"></div>
-
   <script>
-    // ======= DONNÉES FICTIVES EN MÉMOIRE =======
+    const SHELTERS = [
+      {
+        id: 'perpignan',
+        name: 'Refuge de Perpignan',
+        city: 'Perpignan • 66',
+        accent: '#059669',
+        badge: '🏛️',
+        tagline: 'Adoptions locales, familles d’accueil & coups de pouce',
+        visitRule: 'Visite sur rendez-vous après échange rapide.',
+        animals: [
+          {
+            id: 'p1', name: 'Léo', species: 'Chien', age: '2 ans', emoji: '🐕',
+            desc: 'Chien très doux en maison, adore les balades matinales et les siestes au soleil.',
+            tags: ['Appartement OK', 'Calme', 'Ok congénères'],
+            need: '1 sac de croquettes sensibilité digestive',
+            inFoster: true, note: 'Nuit calme, bon rappel en laisse.'
+          },
+          {
+            id: 'p2', name: 'Moka', species: 'Chat', age: '4 ans', emoji: '🐈',
+            desc: 'Chat posé qui apprécie la tranquillité et les séances de jeu le soir.',
+            tags: ['Intérieur', 'Indépendant', 'Adultes'],
+            need: null,
+            inFoster: false, note: 'RAS, bon appétit.'
+          },
+          {
+            id: 'p3', name: 'Nala', species: 'Chien', age: '6 mois', emoji: '🐶',
+            desc: 'Chiot pleine de vie, curieuse et joueuse, en cours de sociabilisation.',
+            tags: ['Jardin souhaité', 'Énergique'],
+            need: '2 couvertures polaires',
+            inFoster: true, note: 'Rappel vaccin prévu mardi.'
+          }
+        ],
+        shifts: [
+          { id: 's1', time: '09:00', title: 'Balade Léo', status: 'todo' },
+          { id: 's2', time: '14:30', title: 'Relève FA Nala', status: 'todo' }
+        ]
+      },
+      {
+        id: 'toulouse',
+        name: 'Refuge de Toulouse',
+        city: 'Toulouse • 31',
+        accent: '#2563eb',
+        badge: '🐾',
+        tagline: 'Parcours d’adoption accompagné en Occitanie',
+        visitRule: 'Entretien téléphonique puis rencontre au refuge.',
+        animals: [
+          {
+            id: 't1', name: 'Rio', species: 'Chien', age: '3 ans', emoji: '🦮',
+            desc: 'Compagnon loyal, à l’aise en voiture et proche de son humain.',
+            tags: ['Maison', 'Rando'],
+            need: 'Harnais taille M',
+            inFoster: false, note: 'RAS.'
+          },
+          {
+            id: 't2', name: 'Plume', species: 'Chat', age: '1 an', emoji: '🐱',
+            desc: 'Jeune chatte vive qui adore les arbres à chats et les plumes.',
+            tags: ['Appartement OK', 'Joueur'],
+            need: null,
+            inFoster: false, note: 'RAS.'
+          }
+        ],
+        shifts: [
+          { id: 's3', time: '11:00', title: 'Soins Rio', status: 'todo' }
+        ]
+      },
+      {
+        id: 'montpellier',
+        name: 'Refuge de Montpellier',
+        city: 'Montpellier • 34',
+        accent: '#d97706',
+        badge: '☀️',
+        tagline: 'Accueil temporaire et rencontres encadrées',
+        visitRule: 'Présentation en extérieur selon compatibilité.',
+        animals: [
+          {
+            id: 'm1', name: 'Sable', species: 'Chat', age: '5 ans', emoji: '🐈‍⬛',
+            desc: 'Câlin discret, parfait pour un foyer calme sans autres chats.',
+            tags: ['Calme', 'Chat unique'],
+            need: 'Fontaine à eau',
+            inFoster: false, note: 'RAS.'
+          }
+        ],
+        shifts: []
+      }
+    ];
+
     const state = {
-      currentView: 'vitrine',
-      vitrineFilter: 'all',
-      terrainTab: 'tasks',
-      selectedRequestId: 101,
-      animals: [
-        {
-          id: 1, name: 'Léo', species: 'Chien', age: '2 ans', emoji: '🐕',
-          status: 'adoptable', readyChecklistOk: true, checklistNote: 'Vaccins + fiche OK',
-          tags: ['Appartement OK', 'Calme', 'Ok congénères'],
-          need: '1 sac de croquettes sensibilité digestive',
-          inFoster: true, fosterName: 'Camille (FA)',
-          fosterBadges: [
-            { icon: '🛡️', label: 'Calme & décompression' },
-            { icon: '📋', label: 'Journal régulier' },
-            { icon: '📦', label: 'Retour matériel OK' }
-          ],
-          description: 'Chien très doux en maison, adore les balades matinales et les siestes au soleil.'
-        },
-        {
-          id: 2, name: 'Moka', species: 'Chat', age: '4 ans', emoji: '🐈',
-          status: 'adoptable', readyChecklistOk: true, checklistNote: 'Vaccins + stérilisation OK',
-          tags: ['Intérieur', 'Indépendant', 'Adultes'],
-          need: null,
-          inFoster: false, fosterName: null, fosterBadges: [],
-          description: 'Chat posé qui apprécie la tranquillité et les séances de jeu le soir.'
-        },
-        {
-          id: 3, name: 'Nala', species: 'Chien', age: '6 mois', emoji: '🐶',
-          status: 'care', readyChecklistOk: false, checklistNote: 'En attente de rappel vaccin',
-          tags: ['Jardin souhaité', 'Énergique'],
-          need: '2 couvertures polaires + jouet corde',
-          inFoster: true, fosterName: 'Camille (FA)',
-          fosterBadges: [
-            { icon: '💊', label: 'Soins médicaux' },
-            { icon: '📋', label: 'Journal régulier' }
-          ],
-          description: 'Chiot pleine de vie actuellement en soins avant mise en ligne complète.'
-        }
-      ],
-      shifts: [
-        { id: 1, time: '09:00 - 10:00', type: 'Balade', animalName: 'Léo', status: 'booked' },
-        { id: 2, time: '11:00 - 12:00', type: 'Nourrissage', animalName: 'Moka', status: 'done' },
-        { id: 3, time: '14:30 - 15:30', type: 'Transport véto', animalName: 'Nala', status: 'booked' }
-      ],
-      careLogs: [
-        { id: 1, animalId: 1, source: 'foster', type: 'handover', text: 'Nuit calme, a très bien mangé ce matin. Rappel en laisse en progrès.', time: 'Hier 19:20' },
-        { id: 2, animalId: 3, source: 'foster', type: 'med', text: 'Traitement du matin donné sans difficulté.', time: 'Aujourd’hui 08:15' }
-      ],
+      screen: 'auth', // auth | directory | shelter
+      user: null, // { name, email, isGuest, volunteerShelters: ['perpignan'] }
+      search: '',
+      shelterId: null,
+      tab: 'animals', // animals | needs | requests | terrain
+      filter: 'all', // all | Chien | Chat | need
       requests: [
-        {
-          id: 101, animalId: 1, adopterName: 'Julie Bernard', contact: 'julie.b@exemple.fr',
-          slot: 'Samedi 10h - 12h', fit: 'Maison avec jardin clos, télétravail 3j/semaine.', status: 'new'
-        },
-        {
-          id: 102, animalId: 2, adopterName: 'Thomas Petit', contact: '06 00 00 00 00',
-          slot: 'Mercredi 14h - 16h', fit: 'Appartement calme, expérience chats seniors.', status: 'visit_booked'
-        }
+        { id: 1, shelterId: 'perpignan', animalId: 'p1', animalName: 'Léo', slot: 'Samedi 10h - 12h', status: 'En attente' }
       ],
-      auditLogs: [
-        'Système initialisé (mode démo, données fictives).'
-      ]
+      needsDone: {}
     };
 
-    // ======= OUTILS =======
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      setTimeout(() => t.classList.add('hidden'), 2800);
+    const currentShelter = () => SHELTERS.find(s => s.id === state.shelterId);
+    const isVolunteerHere = () => !!(state.user && !state.user.isGuest && state.user.volunteerShelters.includes(state.shelterId));
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add('hidden'), 2200);
     }
 
-    function switchView(view) {
-      state.currentView = view;
-      ['vitrine', 'terrain', 'pc'].forEach(v => {
-        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
-        const btn = document.getElementById(`tab-${v}`);
-        if (v === view) {
-          btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
-          btn.classList.remove('text-slate-300', 'hover:text-white');
-        } else {
-          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
-          btn.classList.add('text-slate-300', 'hover:text-white');
-        }
-      });
-      renderAll();
+    function goAuth() { state.screen = 'auth'; render(); }
+    function goDirectory() { state.screen = 'directory'; state.shelterId = null; render(); }
+    function openShelter(id) {
+      state.shelterId = id;
+      state.screen = 'shelter';
+      state.tab = 'animals';
+      state.filter = 'all';
+      render();
     }
 
-    function renderAll() {
-      renderVitrine();
-      renderTerrain();
-      renderPC();
+    function signupGuest(e) {
+      e.preventDefault();
+      const name = document.getElementById('auth-name').value.trim() || 'Invité';
+      const email = document.getElementById('auth-email').value.trim();
+      state.user = { name, email, isGuest: true, volunteerShelters: [] };
+      goDirectory();
     }
 
-    // ======= VUE 1 : VITRINE =======
-    function setFilter(f) {
-      state.vitrineFilter = f;
-      document.querySelectorAll('.filter-btn').forEach(b => {
-        const active = b.dataset.filter === f;
-        b.classList.toggle('bg-slate-900', active);
-        b.classList.toggle('text-white', active);
-        b.classList.toggle('bg-slate-100', !active && b.dataset.filter !== 'need');
-        b.classList.toggle('text-slate-700', !active && b.dataset.filter !== 'need');
-      });
-      renderVitrine();
+    function continueGuest() {
+      state.user = { name: 'Invité', email: '', isGuest: true, volunteerShelters: [] };
+      goDirectory();
     }
 
-    function renderVitrine() {
-      const container = document.getElementById('vitrine-list');
-      const items = state.animals.filter(a => {
-        if (a.status !== 'adoptable') return false;
-        if (state.vitrineFilter === 'all') return true;
-        if (state.vitrineFilter === 'need') return Boolean(a.need);
-        return a.species === state.vitrineFilter;
-      });
+    function loginVolunteerDemo() {
+      state.user = { name: 'Camille', email: 'camille@petrelay.fr', isGuest: false, volunteerShelters: ['perpignan'] };
+      goDirectory();
+      toast('Connecté : Bénévole Perpignan');
+    }
 
-      if (!items.length) {
-        container.innerHTML = `<p class="text-center text-sm text-slate-500 py-8">Aucun animal adoptable pour ce filtre.</p>`;
+    function render() {
+      const headerBadge = document.getElementById('header-badge');
+      const headerTitle = document.getElementById('header-title');
+      const headerSub = document.getElementById('header-sub');
+      const headerActions = document.getElementById('header-actions');
+      const main = document.getElementById('app-main');
+      const nav = document.getElementById('bottom-nav');
+
+      if (state.screen === 'auth') {
+        nav.classList.add('hidden');
+        headerBadge.style.backgroundColor = '#059669';
+        headerBadge.textContent = '🐾';
+        headerTitle.textContent = 'PetRelay';
+        headerSub.textContent = 'Inscription rapide';
+        headerActions.innerHTML = '';
+
+        main.innerHTML = `
+          <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-sm">
+            <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">Multi-refuges</span>
+            <h2 class="text-xl font-bold mt-2">Adopter ou aider près de chez vous</h2>
+            <p class="text-xs text-emerald-50 mt-1">Créez un compte invité puis choisissez votre refuge partenaire.</p>
+          </div>
+
+          <form onsubmit="signupGuest(event)" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+            <input id="auth-name" type="text" placeholder="Prénom ou pseudo" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+            <input id="auth-email" type="email" placeholder="E-mail (optionnel)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm">S’inscrire et voir les refuges</button>
+            <button type="button" onclick="continueGuest()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-medium text-xs">Continuer sans compte</button>
+          </form>
+
+          <button onclick="loginVolunteerDemo()" class="w-full py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-medium">
+            Accès démo Bénévole (Perpignan)
+          </button>
+        `;
         return;
       }
 
-      container.innerHTML = items.map(a => `
-        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-          <div class="bg-gradient-to-br from-emerald-50 to-slate-100 p-5 flex items-center justify-between">
-            <span class="text-5xl">${a.emoji}</span>
-            <div class="text-right">
-              <span class="inline-block text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Adoptable</span>
-              <p class="text-xs text-slate-500 mt-1">${a.species} • ${a.age}</p>
-            </div>
-          </div>
-          <div class="p-4">
-            <h3 class="font-bold text-lg text-slate-900">${a.name}</h3>
-            <p class="text-xs text-slate-600 mt-1">${a.description}</p>
-            <div class="flex flex-wrap gap-1 mt-2.5">
-              ${a.tags.map(t => `<span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${t}</span>`).join('')}
-            </div>
-            ${a.need ? `<div class="mt-3 text-xs bg-amber-50 border border-amber-200 text-amber-900 px-2.5 py-1.5 rounded-lg">🎁 <strong>Coup de pouce :</strong> ${a.need}</div>` : ''}
-            <button onclick="openVisitModal(${a.id})" class="mt-3 w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
-              Demander une visite
-            </button>
-          </div>
-        </article>
-      `).join('');
-    }
+      if (state.screen === 'directory') {
+        nav.classList.add('hidden');
+        headerBadge.style.backgroundColor = '#0f172a';
+        headerBadge.textContent = '🗺️';
+        headerTitle.textContent = 'Refuges partenaires';
+        headerSub.textContent = `${state.user?.name || 'Invité'} • Choisissez un refuge`;
+        headerActions.innerHTML = `<button onclick="goAuth()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Compte</button>`;
 
-    function openVisitModal(animalId) {
-      const a = state.animals.find(x => x.id === animalId);
-      document.getElementById('modal-animal-id').value = animalId;
-      document.getElementById('modal-animal-title').textContent = `Rencontrer ${a.name}`;
-      const modal = document.getElementById('visit-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
+        const q = state.search.trim().toLowerCase();
+        const list = SHELTERS.filter(s => !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
 
-    function closeVisitModal() {
-      const modal = document.getElementById('visit-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function submitVisitRequest(e) {
-      e.preventDefault();
-      const animalId = Number(document.getElementById('modal-animal-id').value);
-      const name = document.getElementById('req-name').value.trim();
-      const contact = document.getElementById('req-contact').value.trim();
-      const fit = document.getElementById('req-fit').value.trim();
-      const slot = document.getElementById('req-slot').value;
-      const newId = Date.now();
-
-      state.requests.unshift({
-        id: newId, animalId, adopterName: name, contact, fit, slot, status: 'new'
-      });
-      state.selectedRequestId = newId;
-      state.auditLogs.unshift(`Nouvelle demande reçue pour #${animalId} (${name}).`);
-
-      e.target.reset();
-      closeVisitModal();
-      showToast('Demande envoyée ! Visible dans PC Validation.');
-      renderPC();
-    }
-
-    // ======= VUE 2 : TERRAIN =======
-    function switchTerrainTab(tab) {
-      state.terrainTab = tab;
-      ['tasks', 'checkin', 'fa'].forEach(t => {
-        const b = document.getElementById(`ttab-${t}`);
-        b.classList.toggle('text-blue-600', t === tab);
-        b.classList.toggle('text-slate-500', t !== tab);
-      });
-      renderTerrain();
-    }
-
-    function updateShiftStatus(id, status) {
-      const s = state.shifts.find(x => x.id === id);
-      s.status = status;
-      if (status === 'no_show') {
-        state.auditLogs.unshift(`Alerte créneau : ${s.type} (${s.animalName}) marqué Absent.`);
-      }
-      renderAll();
-    }
-
-    function submitCheckin(e) {
-      e.preventDefault();
-      const animalId = Number(document.getElementById('ci-animal').value);
-      const type = document.getElementById('ci-type').value;
-      const text = document.getElementById('ci-text').value.trim();
-      if (!text) return;
-      state.careLogs.unshift({
-        id: Date.now(), animalId, source: 'foster', type, text, time: 'À l’instant'
-      });
-      state.auditLogs.unshift(`Check-in rapide ajouté par Camille sur l’animal #${animalId}.`);
-      showToast('Check-in enregistré !');
-      switchTerrainTab('fa');
-      renderPC();
-    }
-
-    function renderTerrain() {
-      const box = document.getElementById('terrain-content');
-      if (state.terrainTab === 'tasks') {
-        box.innerHTML = `
-          <h3 class="font-bold text-slate-900">Mes créneaux du jour</h3>
-          ${state.shifts.map(s => `
-            <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-              <div class="flex justify-between items-start">
-                <div>
-                  <p class="font-semibold text-sm">${s.type} — ${s.animalName}</p>
-                  <p class="text-xs text-slate-500">🕒 ${s.time}</p>
-                </div>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                  s.status === 'done' ? 'bg-emerald-100 text-emerald-700' :
-                  s.status === 'no_show' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'
-                }">${s.status === 'done' ? 'Terminé' : s.status === 'no_show' ? 'À réassigner' : 'Prévu'}</span>
-              </div>
-              <div class="flex gap-2 mt-3">
-                <button onclick="updateShiftStatus(${s.id}, 'done')" class="flex-1 text-xs py-1.5 rounded-lg bg-emerald-600 text-white font-medium">Fait</button>
-                <button onclick="updateShiftStatus(${s.id}, 'no_show')" class="flex-1 text-xs py-1.5 rounded-lg bg-amber-100 text-amber-900 font-medium">Absent</button>
-              </div>
-            </div>
-          `).join('')}
-        `;
-      } else if (state.terrainTab === 'checkin') {
-        box.innerHTML = `
-          <h3 class="font-bold text-slate-900">Check-in rapide</h3>
-          <form onsubmit="submitCheckin(event)" class="bg-white border border-slate-200 rounded-xl p-3 space-y-3 text-sm">
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Animal</label>
-              <select id="ci-animal" class="w-full border border-slate-300 rounded-lg px-2 py-1.5">
-                ${state.animals.map(a => `<option value="${a.id}">${a.emoji} ${a.name}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Type de note</label>
-              <select id="ci-type" class="w-full border border-slate-300 rounded-lg px-2 py-1.5">
-                <option value="handover">Relève / comportement</option>
-                <option value="med">Soins / médicament</option>
-                <option value="appetite">Appétit / repas</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Observation courte</label>
-              <textarea id="ci-text" required rows="3" placeholder="Ex. Très calme en balade, RAS." class="w-full border border-slate-300 rounded-lg px-2 py-1.5"></textarea>
-            </div>
-            <button type="submit" class="w-full py-2 rounded-xl bg-blue-600 text-white font-semibold">Enregistrer</button>
-          </form>
-        `;
-      } else {
-        const myAnimals = state.animals.filter(a => a.inFoster);
-        box.innerHTML = `
-          <h3 class="font-bold text-slate-900">Mes animaux en accueil</h3>
-          <p class="text-[11px] text-slate-500">Aucun score ni comparaison n'est affiché sur votre profil.</p>
-          ${myAnimals.map(a => {
-            const logs = state.careLogs.filter(l => l.animalId === a.id);
-            return `
-              <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-2xl">${a.emoji}</span>
-                  <div>
-                    <p class="font-bold text-sm">${a.name}</p>
-                    <p class="text-[11px] text-slate-500">${a.checklistNote}</p>
+        main.innerHTML = `
+          <input value="${state.search}" oninput="state.search=this.value;render()" type="search" placeholder="Rechercher (Perpignan, Toulouse...)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          <div class="space-y-3">
+            ${list.map(s => `
+              <button onclick="openShelter('${s.id}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm active:scale-[0.99] transition">
+                <div class="px-4 py-3 flex items-center justify-between text-white" style="background:${s.accent}">
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">${s.badge}</span>
+                    <div>
+                      <p class="font-bold text-sm leading-tight">${s.name}</p>
+                      <p class="text-[11px] text-white/85">${s.city}</p>
+                    </div>
                   </div>
+                  <span class="text-xs bg-white/20 px-2 py-0.5 rounded-full">${s.animals.length} fiches</span>
                 </div>
-                <div class="border-t border-slate-100 pt-2 space-y-1">
-                  ${logs.map(l => `<p class="text-xs text-slate-600">• <strong>${l.time}:</strong> ${l.text}</p>`).join('')}
+                <div class="p-3.5 flex items-center justify-between gap-2">
+                  <p class="text-xs text-slate-600">${s.tagline}</p>
+                  <span class="text-xs font-semibold shrink-0" style="color:${s.accent}">Ouvrir →</span>
                 </div>
-              </div>
-            `;
-          }).join('')}
+              </button>
+            `).join('')}
+          </div>
         `;
+        return;
       }
-    }
 
-    // ======= VUE 3 : PC VALIDATION =======
-    function selectRequest(id) {
-      state.selectedRequestId = id;
-      renderPC();
-    }
+      // PAGE DU REFUGE CHOISI
+      const s = currentShelter();
+      const vol = isVolunteerHere();
 
-    function decideRequest(id, newStatus) {
-      const r = state.requests.find(x => x.id === id);
-      r.status = newStatus;
-      const label = newStatus === 'approved' ? 'VALIDÉE' : newStatus === 'rejected' ? 'REFUSÉE' : 'À REVOIR';
-      state.auditLogs.unshift(`Décision humaine (${label}) sur la demande de ${r.adopterName}.`);
-      showToast(`Demande marquée : ${label}`);
-      renderPC();
-    }
+      headerBadge.style.backgroundColor = s.accent;
+      headerBadge.textContent = s.badge;
+      headerTitle.textContent = s.name;
+      headerSub.textContent = vol ? `${s.city} • Bénévole` : s.city;
+      headerActions.innerHTML = `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>`;
 
-    function renderPC() {
-      document.getElementById('pc-req-count').textContent = state.requests.length;
-
-      // File d'attente
-      document.getElementById('pc-requests-list').innerHTML = state.requests.map(r => {
-        const a = state.animals.find(x => x.id === r.animalId);
-        const selected = r.id === state.selectedRequestId;
-        const badgeClass =
-          r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
-          r.status === 'rejected' ? 'bg-slate-200 text-slate-700' :
-          r.status === 'review' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800';
-        const badgeLabel =
-          r.status === 'approved' ? 'Validée' :
-          r.status === 'rejected' ? 'Refusée' :
-          r.status === 'review' ? 'À revoir' :
-          r.status === 'visit_booked' ? 'Visite prévue' : 'Nouvelle';
-
+      // Barre basse
+      const tabs = [
+        { id: 'animals', icon: '🐾', label: 'Animaux' },
+        { id: 'needs', icon: '🎁', label: 'Besoins' },
+        vol
+          ? { id: 'terrain', icon: '📋', label: 'Terrain' }
+          : { id: 'requests', icon: '📩', label: 'Demandes' }
+      ];
+      nav.className = 'bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-3 gap-1 shrink-0';
+      nav.innerHTML = tabs.map(t => {
+        const active = state.tab === t.id;
         return `
-          <button onclick="selectRequest(${r.id})" class="w-full text-left p-3 rounded-xl border transition ${
-            selected ? 'border-purple-500 bg-purple-50' : 'border-slate-200 hover:bg-slate-50'
-          }">
-            <div class="flex justify-between items-center">
-              <span class="font-semibold text-sm">${a.emoji} ${a.name} — ${r.adopterName}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${badgeClass}">${badgeLabel}</span>
-            </div>
-            <p class="text-xs text-slate-500 mt-1">Créneau : ${r.slot}</p>
+          <button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${active ? 'text-white' : 'text-slate-600'}" style="${active ? `background:${s.accent}` : ''}">
+            <span>${t.icon}</span>
+            <span>${t.label}</span>
           </button>
         `;
       }).join('');
 
-      // Créneaux vacants
-      const openShifts = state.shifts.filter(s => s.status === 'no_show');
-      document.getElementById('pc-open-shifts').innerHTML = openShifts.length
-        ? openShifts.map(s => `<div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900"><strong>${s.type}</strong> (${s.animalName}) — ${s.time}</div>`).join('')
-        : `<p class="text-xs text-slate-500">Aucun créneau vacant actuellement.</p>`;
+      if (state.tab === 'animals') {
+        const filtered = s.animals.filter(a => {
+          if (state.filter === 'all') return true;
+          if (state.filter === 'need') return Boolean(a.need);
+          return a.species === state.filter;
+        });
 
-      // Panneau central
-      const req = state.requests.find(x => x.id === state.selectedRequestId);
-      const detail = document.getElementById('pc-detail-panel');
-      if (req) {
-        const a = state.animals.find(x => x.id === req.animalId);
-        const logs = state.careLogs.filter(l => l.animalId === a.id);
-        detail.innerHTML = `
-          <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-4">
-            <div class="flex items-center gap-3">
-              <span class="text-4xl">${a.emoji}</span>
-              <div>
-                <h3 class="font-bold text-lg text-slate-900">Dossier : ${a.name}</h3>
-                <p class="text-xs text-slate-500">Checklist publication : ${a.readyChecklistOk ? '✅ Complète' : '⏳ ' + a.checklistNote}</p>
-              </div>
+        main.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <h2 class="font-bold text-base">Adopter un compagnon</h2>
+              <span class="text-[11px] text-slate-500 shrink-0">${filtered.length} dispo</span>
             </div>
-            <span class="text-xs bg-slate-100 px-2.5 py-1 rounded-lg font-medium">ID #${req.id}</span>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${[
+                ['all', 'Tous'],
+                ['Chien', '🐶 Chiens'],
+                ['Chat', '🐱 Chats'],
+                ['need', '⚡ Urgents']
+              ].map(([k, lbl]) => {
+                const active = state.filter === k;
+                return `<button onclick="state.filter='${k}';render()" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">${lbl}</button>`;
+              }).join('')}
+            </div>
           </div>
 
-          <div class="space-y-3 text-sm">
-            <div class="bg-slate-50 rounded-xl p-3">
-              <p class="font-semibold text-slate-900">Candidat : ${req.adopterName}</p>
-              <p class="text-xs text-slate-600 mt-0.5">Contact interne : ${req.contact}</p>
-              <p class="text-xs text-slate-700 mt-1"><strong>Foyer :</strong> ${req.fit}</p>
-              <p class="text-xs text-slate-500 mt-1">Visite souhaitée : ${req.slot}</p>
-            </div>
-
-            ${a.inFoster ? `
-              <div class="bg-purple-50/70 border border-purple-200 rounded-xl p-3">
-                <p class="font-semibold text-purple-900 text-xs uppercase tracking-wide mb-1.5">Contexte Famille d'Accueil (100 % interne)</p>
-                <p class="text-xs text-slate-700 mb-2">Accueil actuel : <strong>${a.fosterName}</strong></p>
-                <div class="flex flex-wrap gap-1.5 mb-2">
-                  ${a.fosterBadges.map(b => `<span class="inline-flex items-center gap-1 text-xs bg-white border border-purple-200 text-purple-900 px-2 py-1 rounded-full">${b.icon} ${b.label}</span>`).join('')}
+          <div class="space-y-3">
+            ${filtered.map(a => `
+              <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div onclick="openDetail('${a.id}')" class="bg-gradient-to-br from-emerald-50 to-slate-100 px-4 py-3.5 flex items-center justify-between cursor-pointer">
+                  <span class="text-4xl">${a.emoji}</span>
+                  <div class="text-right">
+                    <span class="inline-block text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">Adoptable</span>
+                    <p class="text-xs text-slate-600 mt-1">${a.species} • ${a.age}</p>
+                  </div>
                 </div>
-                <div class="space-y-1 border-t border-purple-200/70 pt-2">
-                  ${logs.map(l => `<p class="text-xs text-slate-600">• <strong>${l.time} :</strong> ${l.text}</p>`).join('')}
+                <div class="p-4 space-y-2.5">
+                  <div onclick="openDetail('${a.id}')" class="cursor-pointer">
+                    <h3 class="font-bold text-base text-slate-900">${a.name}</h3>
+                    <p class="text-xs text-slate-600 mt-0.5">${a.desc}</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${a.tags.map(t => `<span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${t}</span>`).join('')}
+                  </div>
+                  ${a.need ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-xl">🎁 <strong>Coup de pouce :</strong> ${a.need}</div>` : ''}
+                  <button onclick="openVisit('${a.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">
+                    Demander une visite
+                  </button>
                 </div>
-              </div>
-            ` : ''}
-
-            <div class="pt-2">
-              <p class="text-xs text-slate-500 mb-2">Décision humaine (aucun blocage automatique) :</p>
-              <div class="flex flex-wrap gap-2">
-                <button onclick="decideRequest(${req.id}, 'approved')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Valider</button>
-                <button onclick="decideRequest(${req.id}, 'review')" class="flex-1 py-2 px-3 rounded-xl bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">À revoir</button>
-                <button onclick="decideRequest(${req.id}, 'rejected')" class="flex-1 py-2 px-3 rounded-xl bg-slate-200 text-slate-800 font-semibold hover:bg-slate-300">Refuser</button>
-              </div>
-            </div>
+              </article>
+            `).join('')}
           </div>
         `;
+      } else if (state.tab === 'needs') {
+        const needs = s.animals.filter(a => a.need);
+        main.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+            <h2 class="font-bold text-base">Besoins ciblés</h2>
+            <p class="text-xs text-slate-500 mt-0.5">${s.visitRule}</p>
+          </div>
+          ${needs.length ? needs.map(a => {
+            const done = !!state.needsDone[a.id];
+            return `
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div>
+                  <p class="font-bold text-sm">${a.emoji} ${a.name}</p>
+                  <p class="text-xs text-slate-600 mt-0.5">${a.need}</p>
+                </div>
+                <button onclick="state.needsDone['${a.id}']=!state.needsDone['${a.id}'];render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                  ${done ? 'Noté ✓' : 'Proposer'}
+                </button>
+              </div>
+            `;
+          }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun besoin urgent listé.</p>`}
+        `;
+      } else if (state.tab === 'requests') {
+        const mine = state.requests.filter(r => r.shelterId === s.id);
+        main.innerHTML = `
+          <h2 class="font-bold text-base px-1">Mes demandes</h2>
+          ${mine.length ? mine.map(r => `
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+              <div>
+                <p class="font-bold text-sm">${r.animalName}</p>
+                <p class="text-xs text-slate-500">${r.slot}</p>
+              </div>
+              <span class="text-xs font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full">${r.status}</span>
+            </div>
+          `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune demande envoyée ici.</p>`}
+        `;
+      } else {
+        main.innerHTML = `
+          <h2 class="font-bold text-base px-1">Créneaux terrain</h2>
+          ${s.shifts.length ? s.shifts.map(sh => `
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+              <div>
+                <p class="font-bold text-sm">${sh.title}</p>
+                <p class="text-xs text-slate-500">${sh.time}</p>
+              </div>
+              <button onclick="sh.status = sh.status === 'done' ? 'todo' : 'done'; render(); toast('Mis à jour');" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${sh.status === 'done' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-800'}">
+                ${sh.status === 'done' ? 'Fait ✓' : 'Valider'}
+              </button>
+            </div>
+          `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun créneau aujourd’hui.</p>`}
+        `;
       }
-
-      // Checklist animaux
-      document.getElementById('pc-animals-status').innerHTML = state.animals.map(a => `
-        <div class="flex items-center justify-between p-2 rounded-lg border border-slate-100 bg-slate-50">
-          <span>${a.emoji} <strong>${a.name}</strong></span>
-          <span class="text-xs ${a.readyChecklistOk ? 'text-emerald-700' : 'text-amber-700'}">${a.readyChecklistOk ? '✅ Prêt' : '⏳ ' + a.checklistNote}</span>
-        </div>
-      `).join('');
-
-      // Journal d'audit
-      document.getElementById('pc-audit-log').innerHTML = state.auditLogs.map(line => `<p>• ${line}</p>`).join('');
     }
 
-    // Démarrage
-    switchView('vitrine');
+    function openDetail(animalId) {
+      const s = currentShelter();
+      const a = s.animals.find(x => x.id === animalId);
+      document.getElementById('detail-body').innerHTML = `
+        <div class="bg-gradient-to-br from-emerald-50 to-slate-100 rounded-2xl p-6 text-center">
+          <div class="text-6xl">${a.emoji}</div>
+          <h2 class="text-xl font-bold mt-2">${a.name}</h2>
+          <p class="text-xs text-slate-600">${a.species} • ${a.age} • ${s.name}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+          <p class="text-sm text-slate-700">${a.desc}</p>
+          <div class="flex flex-wrap gap-1.5">
+            ${a.tags.map(t => `<span class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">${t}</span>`).join('')}
+          </div>
+          ${a.need ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-xl">🎁 <strong>Coup de pouce :</strong> ${a.need}</div>` : ''}
+          <p class="text-xs text-slate-500 pt-1">${s.visitRule}</p>
+        </div>
+      `;
+      document.getElementById('detail-footer').innerHTML = `
+        <button onclick="closeDetail(); openVisit('${a.id}')" class="w-full py-3 rounded-xl text-white font-semibold text-sm" style="background:${s.accent}">Demander une visite</button>
+      `;
+      document.getElementById('detail-sheet').classList.remove('hidden');
+    }
+
+    function closeDetail() {
+      document.getElementById('detail-sheet').classList.add('hidden');
+    }
+
+    function openVisit(animalId) {
+      const s = currentShelter();
+      const a = s.animals.find(x => x.id === animalId);
+      document.getElementById('visit-animal-id').value = animalId;
+      document.getElementById('visit-title').textContent = `Rencontrer ${a.name}`;
+      const btn = document.getElementById('visit-submit');
+      btn.style.backgroundColor = s.accent;
+      document.getElementById('visit-sheet').classList.remove('hidden');
+    }
+
+    function closeVisit() {
+      document.getElementById('visit-sheet').classList.add('hidden');
+    }
+
+    function submitVisit(e) {
+      e.preventDefault();
+      const s = currentShelter();
+      const a = s.animals.find(x => x.id === document.getElementById('visit-animal-id').value);
+      state.requests.unshift({
+        id: Date.now(),
+        shelterId: s.id,
+        animalId: a.id,
+        animalName: a.name,
+        slot: document.getElementById('visit-slot').value,
+        status: 'En attente'
+      });
+      e.target.reset();
+      closeVisit();
+      state.tab = 'requests';
+      render();
+      toast('Demande envoyée');
+    }
+
+    render();
   </script>
 </body>
 </html>
