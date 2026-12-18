@@ -352,7 +352,7 @@
         const list = SHELTERS.filter(s => !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
 
         main.innerHTML = `
-          <input value="${state.search}" oninput="state.search=this.value;render()" type="search" placeholder="Rechercher (Perpignan, Toulouse...)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          <input id="shelter-search" value="${state.search}" oninput="filterShelters(this.value)" type="search" placeholder="Rechercher (Perpignan, Toulouse...)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
           <div class="space-y-3">
             ${list.map(s => {
               const role = roleForShelter(s.id);
