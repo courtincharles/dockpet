@@ -335,12 +335,7 @@
             <input id="login-email" type="email" required value="${ADMIN_EMAIL}" placeholder="E-mail" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
             <input id="login-password" type="password" placeholder="Mot de passe (requis avec Supabase)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
             <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm">Se connecter</button>
-            <button type="button" onclick="continueGuest()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-medium text-xs">Continuer en invité</button>
           </form>
-
-          <p class="text-[11px] text-slate-500 px-1">
-            ${sb ? 'Supabase actif : vérification via Auth + role_assignments.' : 'Mode test local actif (renseignez SUPABASE_URL pour activer la base).'}
-          </p>
         `;
         return;
       }
