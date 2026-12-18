@@ -81,12 +81,12 @@
 
   <script>
     // REMPLACE UNIQUEMENT SUPABASE_URL PAR TON PROJECT URL (Project Settings -> API)
-    const SUPABASE_URL = 'https://TON-PROJET.supabase.co';
+    const SUPABASE_URL = 'https://courtincharles.github.io/dockpet/';
     const SUPABASE_ANON_KEY = 'sb_publishable_GIXgkZurD7Om46uQIdh67g_mlGJwLKu';
     const ADMIN_EMAIL = 'courtincharles@hotmail.fr';
 
     const hasSupabaseConfig =
-      !SUPABASE_URL.includes('TON-PROJET') && !SUPABASE_ANON_KEY.includes('TA_CLE_PUBLIQUE');
+      !SUPABASE_URL.includes('https://courtincharles.github.io/dockpet/') && !SUPABASE_ANON_KEY.includes('sb_publishable_GIXgkZurD7Om46uQIdh67g_mlGJwLKu');
     const sb = hasSupabaseConfig && window.supabase
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
