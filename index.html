@@ -30,7 +30,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <div id="header-badge" class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">🐾</div>
         <div class="min-w-0">
-          <h1 id="header-title" class="font-bold text-base leading-tight truncate">PetRelay</h1>
+          <h1 id="header-title" class="font-bold text-base leading-tight truncate">Dock&Pet</h1>
           <p id="header-sub" class="text-[11px] text-slate-500 truncate">Refuges partenaires</p>
         </div>
       </div>
@@ -213,7 +213,7 @@
     }
 
     function loginVolunteerDemo() {
-      state.user = { name: 'Camille', email: 'camille@petrelay.fr', isGuest: false, volunteerShelters: ['perpignan'] };
+      state.user = { name: 'Camille', email: 'camille@Dock&Pet.fr', isGuest: false, volunteerShelters: ['perpignan'] };
       goDirectory();
       toast('Connecté : Bénévole Perpignan');
     }
@@ -230,7 +230,7 @@
         nav.classList.add('hidden');
         headerBadge.style.backgroundColor = '#059669';
         headerBadge.textContent = '🐾';
-        headerTitle.textContent = 'PetRelay';
+        headerTitle.textContent = 'Dock&Pet';
         headerSub.textContent = 'Inscription rapide';
         headerActions.innerHTML = '';
 
