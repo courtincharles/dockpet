@@ -410,6 +410,18 @@
       if (!box) return;
       box.innerHTML = state.editPhotoDataUrl ? `<img src="${state.editPhotoDataUrl}" class="w-full h-full object-cover" alt="Photo annonce" />` : 'Aucune photo';
     }
+    function renderNewPhotoPreview() {
+      const box = document.getElementById('new-photo-preview');
+      if (box) {
+        box.innerHTML = state.draftPhotoDataUrl
+          ? `<img src="${state.draftPhotoDataUrl}" class="w-full h-full object-cover" alt="Aperçu" />`
+          : 'Aucune photo (optionnel)';
+      }
+      const cropBtn = document.getElementById('new-photo-recrop-btn');
+      if (cropBtn) {
+        cropBtn.classList.toggle('hidden', !state.draftPhotoDataUrl);
+      }
+    }
     function setCropZoom(val) {
       state.cropState.scale = parseFloat(val) || 1;
       document.getElementById('crop-zoom-label').textContent = Math.round(state.cropState.scale * 100) + '%';
@@ -440,8 +452,14 @@
       ctx.drawImage(img, -(dispW * scaleFactor) / 2, -(dispH * scaleFactor) / 2, dispW * scaleFactor, dispH * scaleFactor);
       ctx.restore();
       const croppedUrl = canvas.toDataURL('image/jpeg', 0.86);
-      if (state.cropContext === 'edit') { state.editPhotoDataUrl = croppedUrl; renderEditPhotoPreview(); }
-      else { state.draftPhotoDataUrl = croppedUrl; state.publishOpen = true; render(); }
+      if (state.cropContext === 'edit') {
+        state.editPhotoDataUrl = croppedUrl;
+        renderEditPhotoPreview();
+      } else {
+        state.draftPhotoDataUrl = croppedUrl;
+        state.publishOpen = true;
+        renderNewPhotoPreview();
+      }
       closeCropModal();
       toast('Photo recadrée');
     }
@@ -929,9 +947,9 @@
                   <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1.5">
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-semibold text-slate-700">Photo (avec recadrage)</span>
-                      ${state.draftPhotoDataUrl ? `<button type="button" onclick="openCropModal(state.draftPhotoDataUrl, 'new')" class="text-[11px] font-semibold text-teal-700 underline">Recadrer</button>` : ''}
+                      <button id="new-photo-recrop-btn" type="button" onclick="openCropModal(state.draftPhotoDataUrl, 'new')" class="${state.draftPhotoDataUrl ? '' : 'hidden'} text-[11px] font-semibold text-teal-700 underline">Recadrer</button>
                     </div>
-                    <div class="h-24 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden text-[11px] text-slate-400">
+                    <div id="new-photo-preview" class="h-24 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden text-[11px] text-slate-400">
                       ${state.draftPhotoDataUrl ? `<img src="${state.draftPhotoDataUrl}" class="w-full h-full object-cover" alt="Aperçu" />` : 'Aucune photo (optionnel)'}
                     </div>
                     <input type="file" accept="image/*" onchange="handlePhotoFileInput(event, 'new')" class="w-full text-xs text-slate-600" />
