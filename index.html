@@ -287,9 +287,7 @@
       filter: 'all',
       publishOpen: false,
       trashOpen: false,
-      // Corbeille par refuge (max 5 dernières annonces supprimées)
       trashByShelter: { perpignan: [], toulouse: [], montpellier: [] },
-      // Liste globale des besoins / demandes de dons par refuge (indépendante des animaux)
       needsByShelter: {
         perpignan: [
           { id: 'n_p1', title: 'Sacs de croquettes sensibilité digestive', category: 'Alimentation', qty: '2 sacs', urgent: true, note: 'Pour le stock général du refuge', done: false },
@@ -302,17 +300,15 @@
           { id: 'n_m1', title: 'Fontaine à eau', category: 'Équipement', qty: '1 unité', urgent: false, note: 'Pour la chatterie', done: false }
         ]
       },
-      // Plages d'ouverture souples par refuge (pour estimation de charge, jamais refusées)
       openingHoursByShelter: {
         perpignan: { days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 12, endHour: 16, note: 'Accueil libre sur la plage horaire' },
         toulouse: { days: ['Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 13, endHour: 17, note: 'Rencontres accompagnées' },
         montpellier: { days: ['Lun', 'Mer', 'Sam'], startHour: 10, endHour: 15, note: 'Accueil chatterie & chiens' }
       },
-      planningZoom: 'week', // 'day' | 'week' | 'month'
+      planningZoom: 'week',
       planningRangeStart: '2026-12-21',
       planningRangeEnd: '2026-12-27',
-      householdProfiles: {}, // clé: email/nom -> { housing, outdoor, children, hasDog, hasCat, note }
-      // Demandes de suppression d'annonce envoyées par les bénévoles à l'admin/super-admin
+      householdProfiles: {},
       pendingDeleteRequests: [],
       requests: [
         {
@@ -320,7 +316,7 @@
           requester: 'Julie', requesterEmail: 'user@test.fr', slot: 'Lun, Mar • 12h, 13h',
           days: ['Lun', 'Mar'], hours: ['12h', '13h'],
           household: { housing: 'Maison', outdoor: 'Jardin clôturé', children: false, hasDog: true, hasCat: false, note: 'Télétravail 3j/sem' },
-          criteriaStatus: 'En attente', // 'En attente' | 'Autorisé' | 'Bloqué (critères)' | 'Alternative proposée'
+          criteriaStatus: 'En attente',
           alternativeAnimalId: null, alternativeAnimalName: null, blockReason: '',
           status: 'En attente',
           pendingChange: null,
@@ -361,7 +357,6 @@
         };
         localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payload));
       } catch (err) {
-        // Si une photo base64 dépasse le quota localStorage, on sauvegarde sans les photos
         try {
           const payloadNoPhoto = {
             sheltersAnimals: SHELTERS.map(sh => ({
@@ -749,7 +744,6 @@
         deletedAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
         deletedBy: state.user?.email || 'Admin'
       });
-      // Garde au maximum 5 dernières annonces supprimées
       state.trashByShelter[shelterId] = state.trashByShelter[shelterId].slice(0, 5);
     }
 
@@ -773,7 +767,6 @@
       const animal = s?.animals.find(x => x.id === animalId);
       if (!s || !animal) return;
 
-      // Bénévole : ne peut JAMAIS supprimer directement -> demande de confirmation à l'Admin / Super-Admin
       if (!canDeleteDirectly(shelterId)) {
         const exists = state.pendingDeleteRequests.some(d => d.shelterId === shelterId && d.animalId === animalId);
         if (exists) return toast('Demande de suppression déjà envoyée à l’Admin');
@@ -788,7 +781,6 @@
         return toast("Demande envoyée à l'Admin refuge");
       }
 
-      // Admin refuge / Super-Admin : suppression vers la corbeille (max 5)
       s.animals = s.animals.filter(x => x.id !== animalId);
       pushToTrash(shelterId, animal);
       pushAlert('staff', shelterId, `Annonce déplacée dans la corbeille : ${animal.name}`);
@@ -854,8 +846,7 @@
       render();
     }
 
-    /* --- RÔLES & RDV (BÉNÉVOLE = DEMANDE DE CONFIRMATION UNIQUEMENT) --- */
-    /* --- BESOINS / DONS (LISTE GLOBALE DU REFUGE, SANS LIEN ANIMAL) --- */
+    /* --- BESOINS / DONS --- */
     function addShelterNeed(e, shelterId) {
       e.preventDefault();
       if (!canManageShelter(shelterId)) return;
@@ -1006,8 +997,103 @@
     function setGeoMode(m) { state.geoMode = m; renderShelterCards(); }
     function scrollToResults() { document.getElementById('shelter-list')?.scrollIntoView({ behavior: 'smooth' }); }
 
+    /* --- RENDU RDV (SANS TEMPLATE IMBRIQUÉ) --- */
+    function renderRequestsHtml(s, list, canManage, volunteer, canDelete) {
+      if (!list.length) {
+        return `<p class="text-xs text-slate-500 text-center py-6">Aucune visite enregistrée sur ce refuge.</p>`;
+      }
+      return list.map(r => {
+        const hh = r.household || {};
+        const altOptions = s.animals.filter(x => x.id !== r.animalId);
+        const badgeColor =
+          r.status === 'Validé' ? 'bg-emerald-100 text-emerald-800'
+          : r.status === 'Alternative proposée' ? 'bg-sky-100 text-sky-800'
+          : r.status === 'Bloqué (critères)' ? 'bg-rose-100 text-rose-800'
+          : 'bg-amber-100 text-amber-900';
+
+        const altBoxHtml = (r.alternativeAnimalName && r.status === 'Alternative proposée')
+          ? `
+            <div class="text-xs bg-sky-50 border border-sky-200 text-sky-900 rounded-xl p-2.5 space-y-2">
+              <p>💡 Proposition du refuge : <strong>${r.alternativeAnimalName}</strong></p>
+              ${!canManage ? `
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button onclick="acceptAlternativeAnimal(${r.id})" class="py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Accepter ${r.alternativeAnimalName}</button>
+                  <button onclick="declineAlternativeAnimal(${r.id})" class="py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold">Décliner</button>
+                </div>
+              ` : ''}
+            </div>
+          `
+          : '';
+
+        const actionsHtml = canDelete
+          ? `
+            <div class="space-y-1.5 pt-1 border-t border-slate-100">
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="authorizeCriteriaVisit(${r.id})" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Critères OK (Valider)</button>
+                <button onclick="adminDecideRequest(${r.id},'delete')" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">Supprimer fiche</button>
+              </div>
+              <div class="flex gap-1.5">
+                <select id="alt-animal-${r.id}" class="flex-1 border border-slate-300 rounded-xl px-2 py-1.5 text-xs bg-white">
+                  <option value="">Bloquer uniquement</option>
+                  ${altOptions.map(x => `<option value="${x.id}">Proposer ${x.name} (${x.species})</option>`).join('')}
+                </select>
+                <button onclick="blockCriteriaAndProposeAlternative(${r.id})" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-950 text-xs font-semibold shrink-0">Bloquer / Alt.</button>
+              </div>
+            </div>
+          `
+          : volunteer
+            ? `
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="volunteerProposeChange(${r.id},'accept')" class="py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Dem. validation</button>
+                <button onclick="volunteerProposeChange(${r.id},'cancel')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-[11px] font-semibold">Dem. blocage</button>
+              </div>
+            `
+            : '';
+
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-sm">${r.animalName} — ${r.requester}</p>
+                <p class="text-xs text-teal-800 font-medium">Passage indicatif : ${r.slot}</p>
+              </div>
+              <span class="text-[11px] font-semibold ${badgeColor} px-2.5 py-1 rounded-full shrink-0">${r.status}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 text-[10px]">
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">🏠 ${hh.housing || 'Foyer'}</span>
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">🌿 ${hh.outdoor || 'Non précisé'}</span>
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.children ? '👶 Enfants' : 'Sans enfant'}</span>
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.hasDog ? '🐶 Chien' : 'Pas de chien'}</span>
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.hasCat ? '🐱 Chat' : 'Pas de chat'}</span>
+            </div>
+            ${hh.note ? `<p class="text-[11px] text-slate-600 italic">« ${hh.note} »</p>` : ''}
+            ${r.blockReason ? `<div class="text-xs bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-2">🚫 ${r.blockReason}</div>` : ''}
+            ${altBoxHtml}
+            ${actionsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
     /* --- RENDU --- */
-    function render() { try { _renderInternal(); } catch (err) { console.error(err); toast('Erreur affichage'); } }
+    function render() {
+      try {
+        _renderInternal();
+      } catch (err) {
+        console.error(err);
+        const main = document.getElementById('app-main');
+        if (main) {
+          main.innerHTML = `
+            <div class="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl p-4 text-xs space-y-2">
+              <p class="font-bold">Erreur d’affichage</p>
+              <p class="font-mono break-all">${String(err && err.message ? err.message : err)}</p>
+              <button onclick="resetSharedDemoData()" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold">Réinitialiser le cache local</button>
+            </div>
+          `;
+        }
+        toast('Erreur affichage');
+      }
+    }
 
     function _renderInternal() {
       const headerBadge = document.getElementById('header-badge');
@@ -1117,7 +1203,6 @@
 
       const s = currentShelter() || SHELTERS[0];
       state.shelterId = s.id;
-      const role = getUserRole();
       const shelterAdmin = isShelterAdmin(s.id);
       const volunteer = isVolunteer(s.id);
       const canManage = canManageShelter(s.id);
@@ -1315,65 +1400,8 @@
             </div>
             <p class="text-xs text-slate-500">Ouverture indicative : <strong>${cfg.days.join(', ')} • ${cfg.startHour}h–${cfg.endHour}h</strong>. Les horaires ne sont jamais refusés ; seul le pré-filtrage critères peut bloquer.</p>
           </div>
-          ${list.length ? list.map(r => {
-            const hh = r.household || {};
-            const altOptions = s.animals.filter(x => x.id !== r.animalId);
-            const badgeColor = r.status === 'Validé' ? 'bg-emerald-100 text-emerald-800'
-              : r.status === 'Alternative proposée' ? 'bg-sky-100 text-sky-800'
-              : r.status === 'Bloqué (critères)' ? 'bg-rose-100 text-rose-800'
-              : 'bg-amber-100 text-amber-900';
-            return `
-              <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <p class="font-bold text-sm">${r.animalName} — ${r.requester}</p>
-                    <p class="text-xs text-teal-800 font-medium">Passage indicatif : ${r.slot}</p>
-                  </div>
-                  <span class="text-[11px] font-semibold ${badgeColor} px-2.5 py-1 rounded-full shrink-0">${r.status}</span>
-                </div>
-                <div class="flex flex-wrap gap-1 text-[10px]">
-                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">🏠 ${hh.housing || 'Foyer'}</span>
-                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">🌿 ${hh.outdoor || 'Non précisé'}</span>
-                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.children ? '👶 Enfants' : 'Sans enfant'}</span>
-                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.hasDog ? '🐶 Chien' : 'Pas de chien'}</span>
-                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.hasCat ? '🐱 Chat' : 'Pas de chat'}</span>
-                </div>
-                ${hh.note ? `<p class="text-[11px] text-slate-600 italic">« ${hh.note} »</p>` : ''}
-                ${r.blockReason ? `<div class="text-xs bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-2">🚫 ${r.blockReason}</div>` : ''}
-                ${r.alternativeAnimalName && r.status === 'Alternative proposée' ? `
-                  <div class="text-xs bg-sky-50 border border-sky-200 text-sky-900 rounded-xl p-2.5 space-y-2">
-                    <p>💡 Proposition du refuge : <strong>${r.alternativeAnimalName}</strong></p>
-                    ${!canManage ? `
-                      <div class="grid grid-cols-2 gap-1.5">
-                        <button onclick="acceptAlternativeAnimal(${r.id})" class="py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Accepter ${r.alternativeAnimalName}</button>
-                        <button onclick="declineAlternativeAnimal(${r.id})" class="py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold">Décliner</button>
-                      </div>
-                    ` : ''}
-                  </div>
-                ` : ''}
-                ${canDelete ? `
-                  <div class="space-y-1.5 pt-1 border-t border-slate-100">
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <button onclick="authorizeCriteriaVisit(${r.id})" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Critères OK (Valider)</button>
-                      <button onclick="adminDecideRequest(${r.id},'delete')" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">Supprimer fiche</button>
-                    </div>
-                    <div class="flex gap-1.5">
-                      <select id="alt-animal-${r.id}" class="flex-1 border border-slate-300 rounded-xl px-2 py-1.5 text-xs bg-white">
-                        <option value="">Bloquer uniquement</option>
-                        ${altOptions.map(x => `<option value="${x.id}">Proposer ${x.name} (${x.species})</option>`).join('')}
-                      </select>
-                      <button onclick="blockCriteriaAndProposeAlternative(${r.id})" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-950 text-xs font-semibold shrink-0">Bloquer / Alt.</button>
-                    </div>
-                  </div>
-                ` : volunteer ? `
-                  <div class="grid grid-cols-2 gap-1.5">
-                    <button onclick="volunteerProposeChange(${r.id},'accept')" class="py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Dem. validation</button>
-                    <button onclick="volunteerProposeChange(${r.id},'cancel')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-[11px] font-semibold">Dem. blocage</button>
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune visite enregistrée sur ce refuge.</p>`;
+          ${renderRequestsHtml(s, list, canManage, volunteer, canDelete)}
+        `;
       } else if (state.tab === 'planning' && canManage) {
         const cfg = getShelterHoursConfig(s.id);
         const loads = getDayLoadEstimates(s.id);
