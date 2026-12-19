@@ -109,6 +109,8 @@
         name: 'Refuge de Perpignan',
         city: 'Perpignan • 66',
         postal: '66000',
+        lat: 42.6887,
+        lng: 2.8948,
         distanceKm: 12,
         travelMin: 18,
         accent: '#059669',
@@ -151,6 +153,8 @@
         name: 'Refuge de Toulouse',
         city: 'Toulouse • 31',
         postal: '31000',
+        lat: 43.6047,
+        lng: 1.4442,
         distanceKm: 205,
         travelMin: 125,
         accent: '#2563eb',
@@ -185,6 +189,8 @@
         name: 'Refuge de Montpellier',
         city: 'Montpellier • 34',
         postal: '34000',
+        lat: 43.6108,
+        lng: 3.8767,
         distanceKm: 155,
         travelMin: 95,
         accent: '#d97706',
@@ -213,6 +219,9 @@
       radiusKm: 250,
       geoMode: 'radius', // radius | t30 | t45
       geoExpanded: true,
+      userCoords: null,
+      geoStatus: 'idle', // idle | locating | granted | denied
+      sortByDistance: false,
       shelterId: null,
       tab: 'animals', // animals | needs | requests | admin
       filter: 'all', // all | Chien | Chat | need
@@ -338,25 +347,108 @@
       }
     }
 
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getShelterDistanceKm(shelter) {
+      if (state.userCoords && typeof shelter.lat === 'number' && typeof shelter.lng === 'number') {
+        return Math.max(1, Math.round(haversineKm(state.userCoords.lat, state.userCoords.lng, shelter.lat, shelter.lng)));
+      }
+      return shelter.distanceKm;
+    }
+
+    function getShelterTravelMin(shelter) {
+      if (state.userCoords) {
+        const km = getShelterDistanceKm(shelter);
+        return Math.max(5, Math.round((km / 75) * 60));
+      }
+      return shelter.travelMin;
+    }
+
+    function locateUser() {
+      if (!navigator.geolocation) {
+        toast('Géolocalisation non supportée');
+        return;
+      }
+      state.geoStatus = 'locating';
+      updateLocateButton();
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userCoords = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude
+          };
+          state.geoStatus = 'granted';
+          state.sortByDistance = true;
+          updateLocateButton();
+          renderShelterCards();
+          toast('Position activée : refuges triés par proximité');
+        },
+        (err) => {
+          state.geoStatus = 'denied';
+          updateLocateButton();
+          if (err.code === 1) {
+            toast('Localisation refusée : recherche par ville active');
+          } else {
+            toast('Position indisponible pour le moment');
+          }
+        },
+        { enableHighAccuracy: false, timeout: 9000, maximumAge: 300000 }
+      );
+    }
+
+    function updateLocateButton() {
+      const btn = document.getElementById('geo-btn-locate');
+      if (!btn) return;
+      if (state.geoStatus === 'locating') {
+        btn.innerHTML = '⏳ Localisation...';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 transition';
+      } else if (state.geoStatus === 'granted') {
+        btn.innerHTML = '✅ Autour de moi';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-600 text-white border border-emerald-600 transition';
+      } else {
+        btn.innerHTML = '🎯 Autour de moi';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition';
+      }
+    }
+
     function getFilteredShelters() {
       const q = state.search.trim().toLowerCase();
-      return SHELTERS.filter(s => {
+      const filtered = SHELTERS.filter(s => {
         const matchText =
           !q ||
           s.name.toLowerCase().includes(q) ||
           s.city.toLowerCase().includes(q) ||
           (s.postal && s.postal.includes(q));
 
+        const distKm = getShelterDistanceKm(s);
+        const travelMin = getShelterTravelMin(s);
+
         let matchGeo = true;
         if (state.geoMode === 't30') {
-          matchGeo = s.travelMin <= 30;
+          matchGeo = travelMin <= 30;
         } else if (state.geoMode === 't45') {
-          matchGeo = s.travelMin <= 45;
+          matchGeo = travelMin <= 45;
         } else {
-          matchGeo = s.distanceKm <= state.radiusKm;
+          matchGeo = distKm <= state.radiusKm;
         }
         return matchText && matchGeo;
       });
+
+      if (state.sortByDistance || state.userCoords) {
+        return [...filtered].sort((a, b) => getShelterDistanceKm(a) - getShelterDistanceKm(b));
+      }
+      return filtered;
     }
 
     function bannerArtwork(shelter) {
@@ -422,7 +514,7 @@
                   <p class="font-bold text-sm text-slate-900 leading-tight">${s.name}</p>
                   <p class="text-[11px] text-slate-500 mt-0.5">${s.city}</p>
                 </div>
-                <span class="text-[11px] text-slate-400 shrink-0">${s.distanceKm} km</span>
+                <span class="text-[11px] text-slate-400 shrink-0">${getShelterDistanceKm(s)} km${state.userCoords ? ' • GPS' : ''}</span>
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
@@ -612,8 +704,9 @@
               </div>
             </div>
 
-            <!-- Puces temps de trajet / périmètre -->
+            <!-- Puces géolocalisation + temps de trajet / périmètre -->
             <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="geo-btn-locate" type="button" onclick="locateUser()">🎯 Autour de moi</button>
               <button id="geo-btn-t30" type="button" onclick="setGeoMode('t30')">⏱️ Moins de 30 min</button>
               <button id="geo-btn-t45" type="button" onclick="setGeoMode('t45')">🚗 45 min</button>
               <button id="geo-btn-radius" type="button" onclick="setGeoMode('radius')">📍 Périmètre</button>
@@ -634,6 +727,7 @@
           <div id="shelter-list" class="space-y-3"></div>
         `;
 
+        updateLocateButton();
         updateGeoModeButtons();
         updateGeoCircle();
         renderShelterCards();
@@ -847,45 +941,45 @@
     }
 
     (async function init() {
-  if (!sb) {
-    render();
-    return;
-  }
+      if (!sb) {
+        render();
+        return;
+      }
 
-  const { data: { session } } = await sb.auth.getSession();
-  if (session?.user) {
-    const roles = await syncSupabaseRoles(session.user);
-    state.user = {
-      id: session.user.id,
-      name: session.user.email.split('@')[0],
-      email: session.user.email,
-      isGuest: false,
-      roles
-    };
-    goDirectory();
-  } else {
-    render();
-  }
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        const roles = await syncSupabaseRoles(session.user);
+        state.user = {
+          id: session.user.id,
+          name: session.user.email.split('@')[0],
+          email: session.user.email,
+          isGuest: false,
+          roles
+        };
+        goDirectory();
+      } else {
+        render();
+      }
 
-  sb.auth.onAuthStateChange(async (event, nextSession) => {
-    if (event === 'SIGNED_OUT') {
-      state.user = null;
-      state.screen = 'auth';
-      render();
-    } else if (nextSession?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
-      const roles = await syncSupabaseRoles(nextSession.user);
-      state.user = {
-        id: nextSession.user.id,
-        name: nextSession.user.email.split('@')[0],
-        email: nextSession.user.email,
-        isGuest: false,
-        roles
-      };
-      if (state.screen === 'auth') goDirectory();
-      else render();
-    }
-  });
-})();
+      sb.auth.onAuthStateChange(async (event, nextSession) => {
+        if (event === 'SIGNED_OUT') {
+          state.user = null;
+          state.screen = 'auth';
+          render();
+        } else if (nextSession?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+          const roles = await syncSupabaseRoles(nextSession.user);
+          state.user = {
+            id: nextSession.user.id,
+            name: nextSession.user.email.split('@')[0],
+            email: nextSession.user.email,
+            isGuest: false,
+            roles
+          };
+          if (state.screen === 'auth') goDirectory();
+          else render();
+        }
+      });
+    })();
   </script>
 </body>
 </html>
