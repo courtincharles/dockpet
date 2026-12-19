@@ -847,23 +847,45 @@
     }
 
     (async function init() {
-      if (sb) {
-        const { data: { user } } = await sb.auth.getUser();
-        if (user) {
-          const roles = await syncSupabaseRoles(user);
-          state.user = {
-            id: user.id,
-            name: user.email.split('@')[0],
-            email: user.email,
-            isGuest: false,
-            roles
-          };
-          goDirectory();
-          return;
-        }
-      }
+  if (!sb) {
+    render();
+    return;
+  }
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (session?.user) {
+    const roles = await syncSupabaseRoles(session.user);
+    state.user = {
+      id: session.user.id,
+      name: session.user.email.split('@')[0],
+      email: session.user.email,
+      isGuest: false,
+      roles
+    };
+    goDirectory();
+  } else {
+    render();
+  }
+
+  sb.auth.onAuthStateChange(async (event, nextSession) => {
+    if (event === 'SIGNED_OUT') {
+      state.user = null;
+      state.screen = 'auth';
       render();
-    })();
+    } else if (nextSession?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+      const roles = await syncSupabaseRoles(nextSession.user);
+      state.user = {
+        id: nextSession.user.id,
+        name: nextSession.user.email.split('@')[0],
+        email: nextSession.user.email,
+        isGuest: false,
+        roles
+      };
+      if (state.screen === 'auth') goDirectory();
+      else render();
+    }
+  });
+})();
   </script>
 </body>
 </html>
