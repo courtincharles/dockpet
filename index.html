@@ -274,7 +274,7 @@
       </div>
     </div>
 
-    <!-- MODALE DONS -->
+    <!-- MODALE DONS (UTILISATEUR UNIQUEMENT) -->
     <div id="donation-sheet" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-900/60 flex items-end">
       <form onsubmit="submitDonationProposal(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-2.5 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div class="flex items-center justify-between">
@@ -435,6 +435,7 @@
       infoOpen: false,
       trashByShelter: { perpignan: [], toulouse: [], montpellier: [] },
       needsByShelter: { perpignan: [], toulouse: [], montpellier: [] },
+      donationsByShelter: {},
       openingHoursByShelter: {},
       planningZoom: 'week',
       planningRangeStart: '2026-12-21',
@@ -460,6 +461,7 @@
     function ensureShelterBuckets(id) {
       if (!state.trashByShelter[id]) state.trashByShelter[id] = [];
       if (!state.needsByShelter[id]) state.needsByShelter[id] = [];
+      if (!state.donationsByShelter[id]) state.donationsByShelter[id] = [];
     }
 
     function saveSharedData() {
@@ -496,14 +498,14 @@
         if (Array.isArray(data.pendingDeleteRequests)) state.pendingDeleteRequests = data.pendingDeleteRequests;
         if (Array.isArray(data.requests)) state.requests = data.requests;
         if (Array.isArray(data.alerts)) state.alerts = data.alerts;
-        if (data.openingHoursByShelter) state.openingHoursByShelter = { ...state.openingHoursByShelter };
-        if (data.householdProfiles) state.householdProfiles = { ...state.householdProfiles };
+        if (data.openingHoursByShelter) state.openingHoursByShelter = { ...state.openingHoursByShelter, ...data.openingHoursByShelter };
+        if (data.householdProfiles) state.householdProfiles = { ...state.householdProfiles, ...data.householdProfiles };
         if (Array.isArray(data.roleAssignments) && data.roleAssignments.length) state.roleAssignments = data.roleAssignments;
       } catch (_) {}
     }
 
     function resetLocalCache() {
-      try { localStorage.removeItem(STORAGE_KEY_SHARED_DATA); } catch (_) {}
+      try { localStorage.removeItem(STORAGE_KEY_SHARED_DATA); localStorage.removeItem('dockpet_donations_v1'); } catch (_) {}
       location.reload();
     }
 
@@ -624,27 +626,65 @@
       if (error) console.error('Delete request:', error);
     }
 
-    async function syncShelterNeeds(shelterId) {
-      if (!sb) return;
-      const list = state.needsByShelter[shelterId] || [];
-      if (!list.length) return;
-      const rows = list.map(n => ({
-        id: n.id,
+    function needToRow(shelterId, n) {
+      return {
+        id: String(n.id),
         shelter_id: shelterId,
         title: n.title,
         category: n.category || 'Autre',
         qty: n.qty || '1',
         urgent: Boolean(n.urgent),
         note: n.note || '',
-        done: Boolean(n.done)
-      }));
+        done: Boolean(n.done),
+        status: n.status || 'open',
+        claimed_by_email: (n.claimedByEmail || '').toLowerCase(),
+        claimed_by_name: n.claimedByName || '',
+        claimed_at: n.claimedAt || null
+      };
+    }
+
+    function rowToNeed(row) {
+      return {
+        id: row.id,
+        title: row.title,
+        category: row.category || 'Autre',
+        qty: row.qty || '1',
+        urgent: Boolean(row.urgent),
+        note: row.note || '',
+        done: Boolean(row.done),
+        status: row.status || (row.done ? 'fulfilled' : 'open'),
+        claimedByEmail: row.claimed_by_email || '',
+        claimedByName: row.claimed_by_name || '',
+        claimedAt: row.claimed_at || null
+      };
+    }
+
+    async function syncShelterNeeds(shelterId) {
+      if (!sb) return;
+      const list = state.needsByShelter[shelterId] || [];
+      if (!list.length) return;
+      const rows = list.map(n => needToRow(shelterId, n));
       const { error } = await sb.from('shelter_needs').upsert(rows, { onConflict: 'id' });
-      if (error) console.error('Sync needs:', error);
+      if (error) {
+        // Repli si les colonnes de cycle de vie n'existent pas encore en base
+        const fallbackRows = list.map(n => ({
+          id: String(n.id),
+          shelter_id: shelterId,
+          title: n.title,
+          category: n.category || 'Autre',
+          qty: n.qty || '1',
+          urgent: Boolean(n.urgent),
+          note: n.note || '',
+          done: Boolean(n.done || n.status === 'fulfilled')
+        }));
+        const { error: err2 } = await sb.from('shelter_needs').upsert(fallbackRows, { onConflict: 'id' });
+        if (err2) console.error('Sync needs:', err2);
+      }
     }
 
     async function deleteShelterNeedRow(needId) {
       if (!sb) return;
-      const { error } = await sb.from('shelter_needs').delete().eq('id', needId);
+      const { error } = await sb.from('shelter_needs').delete().eq('id', String(needId));
       if (error) console.error('Delete need:', error);
     }
 
@@ -758,15 +798,7 @@
       if (!needsRes.error && Array.isArray(needsRes.data)) {
         for (const row of needsRes.data) {
           groupedNeeds[row.shelter_id] = groupedNeeds[row.shelter_id] || [];
-          groupedNeeds[row.shelter_id].push({
-            id: row.id,
-            title: row.title,
-            category: row.category,
-            qty: row.qty,
-            urgent: Boolean(row.urgent),
-            note: row.note || '',
-            done: Boolean(row.done)
-          });
+          groupedNeeds[row.shelter_id].push(rowToNeed(row));
         }
         state.needsByShelter = groupedNeeds;
       }
@@ -907,6 +939,7 @@
     const isVolunteer = (shelterId = state.shelterId) => getUserRole() === 'volunteer' && state.user?.shelterId === shelterId;
     const canManageShelter = (shelterId = state.shelterId) => isSuperAdmin() || isShelterAdmin(shelterId) || isVolunteer(shelterId);
     const canDeleteDirectly = (shelterId = state.shelterId) => isSuperAdmin() || isShelterAdmin(shelterId);
+    const canCreateDonation = () => !canManageShelter();
 
     function enforceStaffScope() {
       if (!state.user || !isRestrictedStaff()) return;
@@ -1538,10 +1571,15 @@
       toast('Ordre mis à jour pour tout le monde');
     }
 
-    /* --- BESOINS / DONS --- */
+    /* --- BESOINS (ÉMIS PAR STAFF, PRIS EN CHARGE PAR UTILISATEUR) --- */
+    function normalizeNeedStatus(n) {
+      if (n.status) return n.status;
+      return n.done ? 'fulfilled' : 'open';
+    }
+
     async function addShelterNeed(e, shelterId) {
       e.preventDefault();
-      if (!canManageShelter(shelterId)) return;
+      if (!canManageShelter(shelterId)) return toast("Seuls les bénévoles et admins peuvent émettre un besoin");
       const title = (document.getElementById('new-need-title')?.value || '').trim();
       const category = document.getElementById('new-need-category')?.value || 'Autre';
       const qty = (document.getElementById('new-need-qty')?.value || '').trim() || '1';
@@ -1549,28 +1587,104 @@
       const urgent = Boolean(document.getElementById('new-need-urgent')?.checked);
       if (!title) return;
       ensureShelterBuckets(shelterId);
-      state.needsByShelter[shelterId].unshift({ id: 'n_' + Date.now(), title, category, qty, note, urgent, done: false });
-      pushAlert('staff', shelterId, 'Nouveau besoin ajouté : ' + title);
+      const item = {
+        id: 'n_' + Date.now(),
+        title,
+        category,
+        qty,
+        note,
+        urgent,
+        done: false,
+        status: 'open',
+        claimedByEmail: '',
+        claimedByName: '',
+        claimedAt: null
+      };
+      state.needsByShelter[shelterId].unshift(item);
+      pushAlert('staff', shelterId, 'Nouveau besoin émis : ' + title);
       saveSharedData();
       await syncShelterNeeds(shelterId);
       render();
       toast('Besoin ajouté en ligne');
     }
 
-    async function toggleShelterNeedDone(shelterId, needId) {
+    async function claimShelterNeed(shelterId, needId) {
+      if (canManageShelter(shelterId)) return toast("Réservé aux utilisateurs");
       const list = state.needsByShelter[shelterId] || [];
-      const item = list.find(n => n.id === needId);
+      const item = list.find(n => String(n.id) === String(needId));
       if (!item) return;
-      item.done = !item.done;
+      const st = normalizeNeedStatus(item);
+      if (st !== 'open') return toast('Ce besoin est déjà pris en charge');
+
+      const userEmail = (state.user?.email || '').toLowerCase();
+      const userName = state.user?.name || userEmail || 'Utilisateur';
+
+      // Mise à jour conditionnelle côté base si Supabase est actif
+      if (sb) {
+        const { data, error } = await sb
+          .from('shelter_needs')
+          .update({
+            status: 'reserved',
+            claimed_by_email: userEmail,
+            claimed_by_name: userName,
+            claimed_at: new Date().toISOString()
+          })
+          .eq('id', String(needId))
+          .eq('status', 'open')
+          .select();
+        if (!error && Array.isArray(data) && data.length === 0) {
+          await pullRemoteState();
+          render();
+          return toast('Un autre utilisateur vient de réserver ce besoin');
+        }
+      }
+
+      item.status = 'reserved';
+      item.claimedByEmail = userEmail;
+      item.claimedByName = userName;
+      item.claimedAt = new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      pushAlert('staff', shelterId, `Apport promis pour « ${item.title} » par ${userName}`);
       saveSharedData();
       await syncShelterNeeds(shelterId);
       render();
-      toast(item.done ? 'Merci ! Don noté.' : 'Statut réinitialisé');
+      toast('Merci ! Le besoin est retiré de la liste active.');
+    }
+
+    async function releaseShelterNeedClaim(shelterId, needId) {
+      const list = state.needsByShelter[shelterId] || [];
+      const item = list.find(n => String(n.id) === String(needId));
+      if (!item) return;
+      const userEmail = (state.user?.email || '').toLowerCase();
+      const isOwner = userEmail && (item.claimedByEmail || '').toLowerCase() === userEmail;
+      if (!isOwner && !canManageShelter(shelterId)) return toast('Action non autorisée');
+
+      item.status = 'open';
+      item.done = false;
+      item.claimedByEmail = '';
+      item.claimedByName = '';
+      item.claimedAt = null;
+      saveSharedData();
+      await syncShelterNeeds(shelterId);
+      render();
+      toast('Besoin remis dans la liste active');
+    }
+
+    async function markShelterNeedFulfilled(shelterId, needId) {
+      if (!canManageShelter(shelterId)) return;
+      const list = state.needsByShelter[shelterId] || [];
+      const item = list.find(n => String(n.id) === String(needId));
+      if (!item) return;
+      item.status = 'fulfilled';
+      item.done = true;
+      saveSharedData();
+      await syncShelterNeeds(shelterId);
+      render();
+      toast('Besoin marqué comme pourvu (historique)');
     }
 
     async function deleteShelterNeed(shelterId, needId) {
       if (!canManageShelter(shelterId)) return;
-      state.needsByShelter[shelterId] = (state.needsByShelter[shelterId] || []).filter(n => n.id !== needId);
+      state.needsByShelter[shelterId] = (state.needsByShelter[shelterId] || []).filter(n => String(n.id) !== String(needId));
       saveSharedData();
       await deleteShelterNeedRow(needId);
       render();
@@ -1970,16 +2084,15 @@
         <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
       `;
 
-      const alertBadge = canManage ? unreadAlertsCount('staff', s.id) : unreadAlertsCount('user');
       const tabs = canManage ? [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
         { id: 'rdv', icon: '📅', label: 'RDV' },
-        { id: 'needs', icon: '🎁', label: 'Besoins' },
+        { id: 'needs', icon: '📋', label: 'Besoins' },
         { id: 'planning', icon: '📊', label: 'Planning' }
       ] : [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
         { id: 'rdv', icon: '📅', label: 'RDV' },
-        { id: 'needs', icon: '🎁', label: 'Dons' }
+        { id: 'needs', icon: '🎁', label: 'Besoins & Dons' }
       ];
       nav.className = `bg-white border-t border-slate-200 px-1.5 py-1.5 grid ${canManage ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shrink-0`;
       nav.innerHTML = tabs.map(t => `<button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${state.tab===t.id?'text-white':'text-slate-600'}" style="${state.tab===t.id?`background:${s.accent}`:''}"><span>${t.icon}</span><span>${t.label}</span></button>`).join('');
@@ -2268,56 +2381,189 @@
           ` : ''}
         `;
       } else {
+        const allNeeds = state.needsByShelter[s.id] || [];
+        const openNeeds = allNeeds.filter(n => normalizeNeedStatus(n) === 'open');
+        const reservedNeeds = allNeeds.filter(n => normalizeNeedStatus(n) === 'reserved');
+        const fulfilledNeeds = allNeeds.filter(n => normalizeNeedStatus(n) === 'fulfilled');
+        const userEmail = (state.user?.email || '').toLowerCase();
+
         const donations = getShelterDonations(s.id);
         const visibleDonations = canManage
           ? donations.filter(d => d.kind !== 'money')
-          : donations.filter(d => (d.donorEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || d.donorName === state.user?.name);
-        main.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="font-bold text-base">Dons & dépôts sur place</h2>
-                <p class="text-xs text-slate-500">Don financier direct vers l'association (sans validation refuge) ou dépôt matériel à valider.</p>
-              </div>
-              <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${visibleDonations.length}</span>
-            </div>
-            <button type="button" onclick="openDonationModal('${s.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">＋ Faire un don / proposer un dépôt</button>
-          </div>
+          : donations.filter(d => (d.donorEmail || '').toLowerCase() === userEmail || d.donorName === state.user?.name);
 
-          <div class="space-y-2.5">
-            ${visibleDonations.length ? visibleDonations.map(d => {
-              const isMoney = d.kind === 'money';
-              const badge =
-                isMoney ? 'bg-sky-100 text-sky-800'
-                : d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
-                : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800'
-                : 'bg-amber-100 text-amber-900';
-              const kindLabel = isMoney ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
-              const canReviewMaterial = canManage && !isMoney && d.status === 'En attente';
-              return `
-                <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+        if (canManage) {
+          // Vue Bénévole / Admin refuge / Super-Admin : Besoins uniquement (aucun don visible), émission + suivi réservations/historique
+          main.innerHTML = `
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-base">Besoins du refuge</h2>
+                  <p class="text-xs text-slate-500">Émettez vos besoins (couvertures, croquettes, médicaments). Les dons ne sont pas affichés ici.</p>
+                </div>
+                <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${openNeeds.length} ouvert(s)</span>
+              </div>
+              <form onsubmit="addShelterNeed(event, '${s.id}')" class="space-y-2 pt-1">
+                <input id="new-need-title" required placeholder="Ex. Couvertures polaires, Croquettes chiot..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="new-need-category" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm bg-white">
+                    <option value="Couvertures">🛏️ Couvertures</option>
+                    <option value="Croquettes">🍖 Croquettes</option>
+                    <option value="Médicaments">💊 Médicaments</option>
+                    <option value="Hygiène">🧼 Hygiène</option>
+                    <option value="Autre">📦 Autre</option>
+                  </select>
+                  <input id="new-need-qty" placeholder="Quantité (ex. 6 sacs)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <input id="new-need-note" placeholder="Précision (marque, taille, urgence...)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input id="new-need-urgent" type="checkbox" class="accent-rose-600 rounded" />
+                  <span>Besoin urgent</span>
+                </label>
+                <button type="submit" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">＋ Émettre ce besoin</button>
+              </form>
+            </section>
+
+            <section class="space-y-2">
+              <h3 class="text-xs font-bold text-slate-700 px-1">Besoins actifs (${openNeeds.length})</h3>
+              ${openNeeds.length ? openNeeds.map(n => `
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2 shadow-sm">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <p class="text-[11px] font-semibold text-teal-800">${kindLabel}</p>
-                      <p class="font-bold text-sm text-slate-900">${d.summary}</p>
-                      <p class="text-[11px] text-slate-500">Par ${d.donorName} (${d.donorContact || d.donorEmail || 'contact'})</p>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${n.category || 'Autre'}</span>
+                        ${n.urgent ? `<span class="text-[10px] font-semibold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">Urgent</span>` : ''}
+                      </div>
+                      <p class="font-bold text-sm text-slate-900 mt-1">${n.title}</p>
+                      <p class="text-[11px] text-slate-500">Qté : ${n.qty || '1'}${n.note ? ' • ' + n.note : ''}</p>
                     </div>
-                    <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${isMoney ? 'Paiement lancé' : d.status}</span>
+                    <button type="button" onclick="deleteShelterNeed('${s.id}','${n.id}')" class="text-xs text-rose-600 font-semibold px-2 py-1 rounded-lg bg-rose-50">Suppr.</button>
                   </div>
-                  ${d.dropSlot ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">🕒 Passage indicatif : <strong>${d.dropSlot}</strong></p>` : ''}
-                  ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-36 object-cover rounded-xl border border-slate-200" />` : ''}
-                  ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-sky-50 border-sky-200 text-sky-900'} border rounded-xl p-2.5">💬 ${d.reviewReason}</p>` : ''}
-                  ${canReviewMaterial ? `
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                      <button type="button" onclick="reviewDonation('${s.id}','${d.id}', true)" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Accepter</button>
-                      <button type="button" onclick="reviewDonation('${s.id}','${d.id}', false)" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">✕ Refuser (motif)</button>
-                    </div>
-                  ` : ''}
                 </div>
-              `;
-            }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune proposition de don enregistrée pour le moment.</p>`}
-          </div>
-        `;
+              `).join('') : `<p class="text-xs text-slate-500 bg-white border border-slate-200 rounded-2xl p-4 text-center">Aucun besoin actif pour le moment.</p>`}
+            </section>
+
+            ${reservedNeeds.length ? `
+              <section class="space-y-2">
+                <h3 class="text-xs font-bold text-amber-900 px-1">Réservés / Apport promis (${reservedNeeds.length})</h3>
+                ${reservedNeeds.map(n => `
+                  <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-bold text-sm text-slate-900">${n.title} <span class="text-[11px] font-normal text-slate-600">(${n.qty || '1'})</span></p>
+                        <p class="text-[11px] text-amber-900">Apport promis par <strong>${n.claimedByName || n.claimedByEmail || 'Utilisateur'}</strong>${n.claimedAt ? ' • ' + n.claimedAt : ''}</p>
+                      </div>
+                      <span class="text-[10px] font-semibold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full shrink-0">Réservé</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button type="button" onclick="markShelterNeedFulfilled('${s.id}','${n.id}')" class="py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Reçu / Pourvu</button>
+                      <button type="button" onclick="releaseShelterNeedClaim('${s.id}','${n.id}')" class="py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-semibold">Remettre ouvert</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
+
+            ${fulfilledNeeds.length ? `
+              <section class="space-y-2">
+                <h3 class="text-xs font-bold text-slate-500 px-1">Historique des besoins pourvus (${fulfilledNeeds.length})</h3>
+                ${fulfilledNeeds.map(n => `
+                  <div class="bg-slate-100 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-700 truncate">${n.title} (${n.qty || '1'})</p>
+                      <p class="text-[10px] text-slate-500">${n.claimedByName ? 'Apporté par ' + n.claimedByName : 'Pourvu'}</p>
+                    </div>
+                    <button type="button" onclick="deleteShelterNeed('${s.id}','${n.id}')" class="text-[11px] text-slate-500 underline shrink-0">Archiver</button>
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
+          `;
+        } else {
+          // Vue Utilisateur : Liste des besoins actifs à apporter (retirés dès prise en charge) + Mes apports en cours + Dons
+          const myReservedNeeds = reservedNeeds.filter(n => userEmail && (n.claimedByEmail || '').toLowerCase() === userEmail);
+          main.innerHTML = `
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-base">Besoins du refuge</h2>
+                  <p class="text-xs text-slate-500">Cliquez sur « J'apporte » pour réserver un besoin : il est aussitôt retiré de la liste active.</p>
+                </div>
+                <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${openNeeds.length}</span>
+              </div>
+              <div class="space-y-2">
+                ${openNeeds.length ? openNeeds.map(n => `
+                  <div class="border border-slate-200 rounded-2xl p-3 space-y-2 bg-slate-50/50">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-[10px] font-semibold bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-full">${n.category || 'Autre'}</span>
+                          ${n.urgent ? `<span class="text-[10px] font-semibold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">Urgent</span>` : ''}
+                        </div>
+                        <p class="font-bold text-sm text-slate-900 mt-1">${n.title}</p>
+                        <p class="text-[11px] text-slate-600">Quantité souhaitée : <strong>${n.qty || '1'}</strong>${n.note ? ' • ' + n.note : ''}</p>
+                      </div>
+                    </div>
+                    <button type="button" onclick="claimShelterNeed('${s.id}','${n.id}')" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">✋ J'apporte ce besoin</button>
+                  </div>
+                `).join('') : `<p class="text-xs text-slate-500 text-center py-4">Tous les besoins actifs ont été pris en charge. Merci !</p>`}
+              </div>
+            </section>
+
+            ${myReservedNeeds.length ? `
+              <section class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2">
+                <h3 class="text-xs font-bold text-emerald-950">Mes apports promis (${myReservedNeeds.length})</h3>
+                ${myReservedNeeds.map(n => `
+                  <div class="bg-white border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-900 truncate">${n.title} (${n.qty || '1'})</p>
+                      <p class="text-[10px] text-emerald-800">Retiré de la liste active • ${n.claimedAt || 'En cours'}</p>
+                    </div>
+                    <button type="button" onclick="releaseShelterNeedClaim('${s.id}','${n.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold shrink-0">Annuler</button>
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-base">Dons & dépôts sur place</h2>
+                  <p class="text-xs text-slate-500">Don financier direct vers l'association (sans validation refuge) ou dépôt matériel à valider.</p>
+                </div>
+                <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${visibleDonations.length}</span>
+              </div>
+              <button type="button" onclick="openDonationModal('${s.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">＋ Faire un don / proposer un dépôt</button>
+            </div>
+
+            <div class="space-y-2.5">
+              ${visibleDonations.length ? visibleDonations.map(d => {
+                const isMoney = d.kind === 'money';
+                const badge =
+                  isMoney ? 'bg-sky-100 text-sky-800'
+                  : d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
+                  : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800'
+                  : 'bg-amber-100 text-amber-900';
+                const kindLabel = isMoney ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
+                return `
+                  <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="text-[11px] font-semibold text-teal-800">${kindLabel}</p>
+                        <p class="font-bold text-sm text-slate-900">${d.summary}</p>
+                        <p class="text-[11px] text-slate-500">Par ${d.donorName} (${d.donorContact || d.donorEmail || 'contact'})</p>
+                      </div>
+                      <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${isMoney ? 'Paiement lancé' : d.status}</span>
+                    </div>
+                    ${d.dropSlot ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">🕒 Passage indicatif : <strong>${d.dropSlot}</strong></p>` : ''}
+                    ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-36 object-cover rounded-xl border border-slate-200" />` : ''}
+                    ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-sky-50 border-sky-200 text-sky-900'} border rounded-xl p-2.5">💬 ${d.reviewReason}</p>` : ''}
+                  </div>
+                `;
+              }).join('') : `<p class="text-xs text-slate-500 text-center py-4">Aucune proposition de don enregistrée pour le moment.</p>`}
+            </div>
+          `;
+        }
       }
     }
 
@@ -2408,7 +2654,8 @@
 
       document.getElementById('visit-sheet').classList.remove('hidden');
     }
-    /* --- DONS (ARGENT DIRECT ASSOCIATION / ALIMENTAIRE / UTILITAIRE) --- */
+
+    /* --- DONS (UTILISATEUR UNIQUEMENT) --- */
     let _donationPhotoDataUrl = null;
     function getShelterDonations(shelterId) {
       if (!state.donationsByShelter) state.donationsByShelter = {};
@@ -2417,6 +2664,7 @@
     }
     function openDonationModal(shelterId) {
       const targetId = shelterId || state.shelterId;
+      if (!canCreateDonation()) return toast("Réservé aux utilisateurs");
       state.donationShelterId = targetId;
       const shelter = SHELTERS.find(x => x.id === targetId);
       _donationPhotoDataUrl = null;
@@ -2485,6 +2733,7 @@
     }
     async function submitDonationProposal(e) {
       e.preventDefault();
+      if (!canCreateDonation()) return toast("Réservé aux utilisateurs");
       const shelterId = state.donationShelterId || state.shelterId;
       const kind = document.getElementById('don-kind').value || 'money';
       const donorName = document.getElementById('don-donor-name').value.trim();
@@ -2555,29 +2804,9 @@
       };
       list.unshift(entry);
       saveDonationsCache();
-      pushAlert('staff', shelterId, `Nouvelle proposition de dépôt : ${summary}`);
       closeDonationModal();
       render();
-      toast('Proposition envoyée au refuge');
-    }
-    function reviewDonation(shelterId, donId, accept) {
-      if (!canManageShelter(shelterId)) return;
-      const list = getShelterDonations(shelterId);
-      const don = list.find(d => d.id === donId);
-      if (!don || don.kind === 'money') return;
-      if (accept) {
-        don.status = 'Accepté';
-        don.reviewReason = prompt('Message de confirmation (optionnel) :', 'Merci, nous vous attendons au créneau indiqué.') || 'Accepté par le refuge';
-        pushAlert('user', shelterId, `Votre don « ${don.summary} » a été accepté.`);
-      } else {
-        const reason = prompt('Motif du refus (ex. Nous ne prenons pas ce genre de produit) :') || 'Nous ne prenons pas ce genre de produit pour le moment.';
-        don.status = 'Refusé';
-        don.reviewReason = reason;
-        pushAlert('user', shelterId, `Votre don « ${don.summary} » a été refusé : ${reason}`);
-      }
-      saveDonationsCache();
-      render();
-      toast(accept ? 'Don accepté' : 'Don refusé avec motif');
+      toast('Proposition de don enregistrée');
     }
 
     function openVisitNoticeModal() {
@@ -2742,6 +2971,7 @@
     (async function init() {
       loadSharedData();
       loadDonationsCache();
+      startLiveSyncSafetyNet();
       await pullRemoteState();
       subscribeRealtime();
       if (!sb) return render();
