@@ -37,6 +37,8 @@
     .crop-stage img { position: absolute; left: 50%; top: 50%; transform-origin: center center; max-width: none; cursor: grab; }
     .crop-stage img:active { cursor: grabbing; }
     .crop-grid { position: absolute; inset: 0; pointer-events: none; border: 2px solid rgba(255,255,255,0.85); box-shadow: inset 0 0 0 1px rgba(15,23,42,0.35); background-image: linear-gradient(to right, rgba(255,255,255,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.28) 1px, transparent 1px); background-size: 33.333% 33.333%; }
+    .gantt-track { position: relative; height: 22px; background: repeating-linear-gradient(to right, #f8fafc 0, #f8fafc 14.285%, #e2e8f0 14.285%, #e2e8f0 calc(14.285% + 1px)); border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
+    .gantt-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; white-space: nowrap; padding: 0 6px; transition: width 0.25s ease; }
   </style>
 </head>
 <body class="bg-slate-200 text-slate-900 sm:min-h-screen sm:flex sm:items-center sm:justify-center">
@@ -72,22 +74,59 @@
       <div id="detail-footer" class="bg-white border-t border-slate-200 p-3"></div>
     </div>
 
-    <!-- MODALE DEMANDE DE VISITE -->
+    <!-- MODALE DEMANDE DE VISITE (PROFIL FOYER + DISPOS SOUPLES) -->
     <div id="visit-sheet" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-900/55 flex items-end">
-      <form onsubmit="submitVisit(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-3 shadow-2xl">
+      <form onsubmit="submitVisit(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-2.5 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div class="flex items-center justify-between">
-          <h3 id="visit-title" class="font-bold text-base">Demander une visite</h3>
+          <div>
+            <h3 id="visit-title" class="font-bold text-base">Demander une visite</h3>
+            <p class="text-[11px] text-slate-500">Profil foyer (pré-filtrage) + jours/heures indicatifs</p>
+          </div>
           <button type="button" onclick="closeVisit()" class="text-slate-400 text-xl leading-none">&times;</button>
         </div>
         <input type="hidden" id="visit-animal-id" />
-        <input required id="visit-name" type="text" placeholder="Votre nom" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
-        <input required id="visit-contact" type="text" placeholder="E-mail ou téléphone" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
-        <input required id="visit-fit" type="text" placeholder="Foyer (ex. appartement, télétravail)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
-        <select id="visit-slot" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
-          <option>Samedi 10h - 12h</option>
-          <option>Samedi 14h - 17h</option>
-          <option>Mercredi 14h - 16h</option>
-        </select>
+        <div class="grid grid-cols-2 gap-2">
+          <input required id="visit-name" type="text" placeholder="Votre nom" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input required id="visit-contact" type="text" placeholder="E-mail ou téléphone" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50 space-y-2">
+          <p class="text-[11px] font-bold text-slate-800">Votre foyer (critères animal)</p>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="visit-housing" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
+              <option value="Maison">Maison</option>
+              <option value="Appartement">Appartement</option>
+            </select>
+            <select id="visit-outdoor" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
+              <option value="Jardin clôturé">Jardin clôturé</option>
+              <option value="Balcon / terrasse">Balcon / terrasse</option>
+              <option value="Sans extérieur">Sans extérieur</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+            <label class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1.5 cursor-pointer">
+              <input id="visit-children" type="checkbox" class="accent-teal-600" />
+              <span>Enfants</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1.5 cursor-pointer">
+              <input id="visit-has-dog" type="checkbox" class="accent-teal-600" />
+              <span>Chien</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1.5 cursor-pointer">
+              <input id="visit-has-cat" type="checkbox" class="accent-teal-600" />
+              <span>Chat</span>
+            </label>
+          </div>
+          <input id="visit-fit" type="text" placeholder="Précision (ex. télétravail, expérience...)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
+        </div>
+        <div class="border border-slate-200 rounded-2xl p-3 bg-emerald-50/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold text-slate-800">Quand pensez-vous passer ? (indicatif)</p>
+            <span id="visit-open-window-label" class="text-[10px] font-semibold text-teal-800 bg-teal-100 px-2 py-0.5 rounded-full">Lun-Sam • 12h-16h</span>
+          </div>
+          <p class="text-[10px] text-slate-500">Cochez 1 ou plusieurs jours et heures d'ouverture. Pas de refus d'horaire : le refuge s'en sert pour estimer l'affluence.</p>
+          <div id="visit-days-grid" class="flex flex-wrap gap-1.5"></div>
+          <div id="visit-hours-grid" class="flex flex-wrap gap-1.5"></div>
+        </div>
         <button id="visit-submit" type="submit" class="w-full py-3 rounded-xl text-white font-semibold text-sm">Envoyer la demande</button>
       </form>
     </div>
@@ -263,15 +302,29 @@
           { id: 'n_m1', title: 'Fontaine à eau', category: 'Équipement', qty: '1 unité', urgent: false, note: 'Pour la chatterie', done: false }
         ]
       },
+      // Plages d'ouverture souples par refuge (pour estimation de charge, jamais refusées)
+      openingHoursByShelter: {
+        perpignan: { days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 12, endHour: 16, note: 'Accueil libre sur la plage horaire' },
+        toulouse: { days: ['Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 13, endHour: 17, note: 'Rencontres accompagnées' },
+        montpellier: { days: ['Lun', 'Mer', 'Sam'], startHour: 10, endHour: 15, note: 'Accueil chatterie & chiens' }
+      },
+      planningZoom: 'week', // 'day' | 'week' | 'month'
+      planningRangeStart: '2026-12-21',
+      planningRangeEnd: '2026-12-27',
+      householdProfiles: {}, // clé: email/nom -> { housing, outdoor, children, hasDog, hasCat, note }
       // Demandes de suppression d'annonce envoyées par les bénévoles à l'admin/super-admin
       pendingDeleteRequests: [],
       requests: [
         {
           id: 1, shelterId: 'perpignan', animalId: 'p1', animalName: 'Léo',
-          requester: 'Julie', requesterEmail: 'user@test.fr', slot: 'Samedi 10h - 12h',
+          requester: 'Julie', requesterEmail: 'user@test.fr', slot: 'Lun, Mar • 12h, 13h',
+          days: ['Lun', 'Mar'], hours: ['12h', '13h'],
+          household: { housing: 'Maison', outdoor: 'Jardin clôturé', children: false, hasDog: true, hasCat: false, note: 'Télétravail 3j/sem' },
+          criteriaStatus: 'En attente', // 'En attente' | 'Autorisé' | 'Bloqué (critères)' | 'Alternative proposée'
+          alternativeAnimalId: null, alternativeAnimalName: null, blockReason: '',
           status: 'En attente',
-          pendingChange: null, // { type: 'accept'|'modify'|'cancel'|'delete', newSlot, reason, requestedBy }
-          history: ['Demande créée (Samedi 10h - 12h)']
+          pendingChange: null,
+          history: ['Demande créée (Lun, Mar • 12h, 13h)']
         }
       ],
       alerts: [
@@ -302,7 +355,9 @@
           trashByShelter: state.trashByShelter,
           pendingDeleteRequests: state.pendingDeleteRequests,
           requests: state.requests,
-          alerts: state.alerts
+          alerts: state.alerts,
+          openingHoursByShelter: state.openingHoursByShelter,
+          householdProfiles: state.householdProfiles
         };
         localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payload));
       } catch (err) {
@@ -351,6 +406,12 @@
         }
         if (Array.isArray(data.alerts)) {
           state.alerts = data.alerts;
+        }
+        if (data.openingHoursByShelter && typeof data.openingHoursByShelter === 'object') {
+          state.openingHoursByShelter = { ...state.openingHoursByShelter, ...data.openingHoursByShelter };
+        }
+        if (data.householdProfiles && typeof data.householdProfiles === 'object') {
+          state.householdProfiles = { ...state.householdProfiles, ...data.householdProfiles };
         }
       } catch (_) {}
     }
@@ -1071,12 +1132,17 @@
       `;
 
       const alertBadge = canManage ? unreadAlertsCount('staff', s.id) : unreadAlertsCount('user');
-      const tabs = [
+      const tabs = canManage ? [
+        { id: 'animals', icon: '🐾', label: 'Animaux' },
+        { id: 'rdv', icon: '📅', label: alertBadge ? `RDV (${alertBadge})` : 'RDV' },
+        { id: 'needs', icon: '🎁', label: 'Besoins' },
+        { id: 'planning', icon: '📊', label: 'Planning' }
+      ] : [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
         { id: 'rdv', icon: '📅', label: alertBadge ? `RDV (${alertBadge})` : 'RDV' },
         { id: 'needs', icon: '🎁', label: 'Besoins' }
       ];
-      nav.className = 'bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-3 gap-1 shrink-0';
+      nav.className = `bg-white border-t border-slate-200 px-1.5 py-1.5 grid ${canManage ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shrink-0`;
       nav.innerHTML = tabs.map(t => `<button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${state.tab===t.id?'text-white':'text-slate-600'}" style="${state.tab===t.id?`background:${s.accent}`:''}"><span>${t.icon}</span><span>${t.label}</span></button>`).join('');
 
       if (state.tab === 'animals') {
@@ -1239,29 +1305,167 @@
           </div>
         `;
       } else if (state.tab === 'rdv') {
+        const cfg = getShelterHoursConfig(s.id);
         const list = state.requests.filter(r => r.shelterId === s.id && (canManage || r.requesterEmail === state.user?.email || r.requester === state.user?.name));
-        main.innerHTML = list.length ? list.map(r => `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div><p class="font-bold text-sm">${r.animalName} — ${r.requester}</p><p class="text-xs text-slate-500">${r.slot}</p></div>
-              <span class="text-xs font-semibold bg-slate-100 px-2.5 py-1 rounded-full">${r.status}</span>
+        main.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1">
+            <div class="flex items-center justify-between">
+              <h2 class="font-bold text-base">Visites & rendez-vous</h2>
+              <span class="text-[11px] text-slate-500">${list.length} fiche${list.length > 1 ? 's' : ''}</span>
             </div>
-            ${r.pendingChange ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-2.5">⚠️ Proposition bénévole (${r.pendingChange.type}) : ${r.pendingChange.reason}</div>` : ''}
-            ${canDelete ? `
-              <div class="grid grid-cols-3 gap-1.5">
-                <button onclick="adminDecideRequest(${r.id},'Accepté',${r.pendingChange?`'${r.pendingChange.newSlot}'`:'null'})" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Accepter</button>
-                <button onclick="adminDecideRequest(${r.id},'Refusé')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold">Refuser</button>
-                <button onclick="adminDecideRequest(${r.id},'delete')" class="py-2 rounded-xl bg-rose-100 text-rose-800 text-xs font-semibold">Supprimer</button>
-              </div>
-            ` : volunteer ? `
-              <div class="grid grid-cols-3 gap-1.5">
-                <button onclick="volunteerProposeChange(${r.id},'accept')" class="py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Dem. accept.</button>
-                <button onclick="volunteerProposeChange(${r.id},'modify')" class="py-2 rounded-xl bg-slate-900 text-white text-[11px] font-semibold">Dem. modif</button>
-                <button onclick="volunteerProposeChange(${r.id},'cancel')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-[11px] font-semibold">Dem. annule.</button>
-              </div>
-            ` : ''}
+            <p class="text-xs text-slate-500">Ouverture indicative : <strong>${cfg.days.join(', ')} • ${cfg.startHour}h–${cfg.endHour}h</strong>. Les horaires ne sont jamais refusés ; seul le pré-filtrage critères peut bloquer.</p>
           </div>
-        `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun rendez-vous sur ce refuge.</p>`;
+          ${list.length ? list.map(r => {
+            const hh = r.household || {};
+            const altOptions = s.animals.filter(x => x.id !== r.animalId);
+            const badgeColor = r.status === 'Validé' ? 'bg-emerald-100 text-emerald-800'
+              : r.status === 'Alternative proposée' ? 'bg-sky-100 text-sky-800'
+              : r.status === 'Bloqué (critères)' ? 'bg-rose-100 text-rose-800'
+              : 'bg-amber-100 text-amber-900';
+            return `
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <p class="font-bold text-sm">${r.animalName} — ${r.requester}</p>
+                    <p class="text-xs text-teal-800 font-medium">Passage indicatif : ${r.slot}</p>
+                  </div>
+                  <span class="text-[11px] font-semibold ${badgeColor} px-2.5 py-1 rounded-full shrink-0">${r.status}</span>
+                </div>
+                <div class="flex flex-wrap gap-1 text-[10px]">
+                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">🏠 ${hh.housing || 'Foyer'}</span>
+                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">🌿 ${hh.outdoor || 'Non précisé'}</span>
+                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.children ? '👶 Enfants' : 'Sans enfant'}</span>
+                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.hasDog ? '🐶 Chien' : 'Pas de chien'}</span>
+                  <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${hh.hasCat ? '🐱 Chat' : 'Pas de chat'}</span>
+                </div>
+                ${hh.note ? `<p class="text-[11px] text-slate-600 italic">« ${hh.note} »</p>` : ''}
+                ${r.blockReason ? `<div class="text-xs bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-2">🚫 ${r.blockReason}</div>` : ''}
+                ${r.alternativeAnimalName && r.status === 'Alternative proposée' ? `
+                  <div class="text-xs bg-sky-50 border border-sky-200 text-sky-900 rounded-xl p-2.5 space-y-2">
+                    <p>💡 Proposition du refuge : <strong>${r.alternativeAnimalName}</strong></p>
+                    ${!canManage ? `
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="acceptAlternativeAnimal(${r.id})" class="py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Accepter ${r.alternativeAnimalName}</button>
+                        <button onclick="declineAlternativeAnimal(${r.id})" class="py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold">Décliner</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+                ${canDelete ? `
+                  <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button onclick="authorizeCriteriaVisit(${r.id})" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Critères OK (Valider)</button>
+                      <button onclick="adminDecideRequest(${r.id},'delete')" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">Supprimer fiche</button>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <select id="alt-animal-${r.id}" class="flex-1 border border-slate-300 rounded-xl px-2 py-1.5 text-xs bg-white">
+                        <option value="">Bloquer uniquement</option>
+                        ${altOptions.map(x => `<option value="${x.id}">Proposer ${x.name} (${x.species})</option>`).join('')}
+                      </select>
+                      <button onclick="blockCriteriaAndProposeAlternative(${r.id})" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-950 text-xs font-semibold shrink-0">Bloquer / Alt.</button>
+                    </div>
+                  </div>
+                ` : volunteer ? `
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="volunteerProposeChange(${r.id},'accept')" class="py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Dem. validation</button>
+                    <button onclick="volunteerProposeChange(${r.id},'cancel')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-[11px] font-semibold">Dem. blocage</button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune visite enregistrée sur ce refuge.</p>`;
+      } else if (state.tab === 'planning' && canManage) {
+        const cfg = getShelterHoursConfig(s.id);
+        const loads = getDayLoadEstimates(s.id);
+        const maxCount = Math.max(1, ...loads.map(l => l.count));
+        const busiest = [...loads].sort((a,b) => b.count - a.count)[0];
+        const quietest = loads.filter(l => l.isOpen).sort((a,b) => a.count - b.count)[0];
+
+        main.innerHTML = `
+          <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <h2 class="font-bold text-base">Planning de charge (indicatif)</h2>
+              <span class="text-[10px] font-semibold bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full">Bénévoles & ménage</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="text-[10px] text-slate-500 block">Début</label>
+                <input type="date" value="${state.planningRangeStart}" onchange="state.planningRangeStart=this.value;render()" class="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[11px]" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-500 block">Fin</label>
+                <input type="date" value="${state.planningRangeEnd}" onchange="state.planningRangeEnd=this.value;render()" class="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[11px]" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-500 block">Zoom</label>
+                <select onchange="state.planningZoom=this.value;render()" class="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] bg-white">
+                  <option value="day" ${state.planningZoom==='day'?'selected':''}>Jour</option>
+                  <option value="week" ${state.planningZoom==='week'?'selected':''}>Semaine</option>
+                  <option value="month" ${state.planningZoom==='month'?'selected':''}>Mois</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
+                <p class="font-bold text-amber-900">Pic prévu : ${busiest?.day || '-'}</p>
+                <p class="text-amber-800">${busiest?.count || 0} visite(s) • ${busiest?.staffNeeded || 1} bénévoles</p>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2">
+                <p class="font-bold text-emerald-900">Plus calme : ${quietest?.day || '-'}</p>
+                <p class="text-emerald-800">Idéal ménage & box</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+            <p class="text-xs font-bold text-slate-900">Frise d'affluence estimée (style Gantt)</p>
+            ${loads.map(l => {
+              const widthPct = l.isOpen ? Math.max(16, Math.round((l.count / maxCount) * 84)) : 100;
+              const leftPct = Math.min(70, l.dayIndex * 8);
+              const color = !l.isOpen ? '#94a3b8' : l.count >= 4 ? '#e11d48' : l.count >= 2 ? '#d97706' : '#059669';
+              return `
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-slate-800">${l.day}</span>
+                    <span class="text-slate-500">${l.isOpen ? `${l.count} visite(s) • ${l.staffNeeded} bénév.` : 'Fermé'}</span>
+                  </div>
+                  <div class="gantt-track">
+                    <div class="gantt-bar" style="left:${l.isOpen ? leftPct : 0}%;width:${l.isOpen ? widthPct : 100}%;background:${color};">
+                      ${l.isOpen ? `${l.count} pers.` : 'Entretien / Ménage'}
+                    </div>
+                  </div>
+                  <p class="text-[10px] text-slate-500">${l.advice}</p>
+                </div>
+              `;
+            }).join('')}
+          </section>
+
+          ${canDelete ? `
+            <form onsubmit="saveOpeningHours(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+              <p class="text-xs font-bold text-slate-900">Plages d'ouverture proposées aux visiteurs</p>
+              <div class="flex flex-wrap gap-1.5">
+                ${ALL_DAYS.map(d => `
+                  <label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] cursor-pointer">
+                    <input id="oh-day-${d}" type="checkbox" ${cfg.days.includes(d) ? 'checked' : ''} class="accent-teal-600" />
+                    <span>${d}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10px] text-slate-500 block">Heure début</label>
+                  <input id="oh-start" type="number" min="6" max="20" value="${cfg.startHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-500 block">Heure fin</label>
+                  <input id="oh-end" type="number" min="7" max="22" value="${cfg.endHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
+                </div>
+              </div>
+              <input id="oh-note" value="${(cfg.note || '').replace(/"/g, '&quot;')}" placeholder="Consigne (ex. accueil libre de 12h à 16h)" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+              <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Enregistrer la plage d'ouverture</button>
+            </form>
+          ` : ''}
+        `;
       } else {
         const needs = state.needsByShelter[s.id] || [];
         main.innerHTML = `
@@ -1336,25 +1540,223 @@
       document.getElementById('detail-sheet').classList.remove('hidden');
     }
     function closeDetail() { document.getElementById('detail-sheet').classList.add('hidden'); }
+    const ALL_DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+    function getShelterHoursConfig(shelterId) {
+      return state.openingHoursByShelter[shelterId] || {
+        days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
+        startHour: 12,
+        endHour: 16,
+        note: 'Accueil libre'
+      };
+    }
+
+    function buildHourSlots(cfg) {
+      const start = Math.max(6, Math.min(20, parseInt(cfg.startHour, 10) || 12));
+      const end = Math.max(start + 1, Math.min(22, parseInt(cfg.endHour, 10) || 16));
+      const out = [];
+      for (let h = start; h <= end; h++) out.push(h + 'h');
+      return out;
+    }
+
+    function saveOpeningHours(e, shelterId) {
+      e.preventDefault();
+      if (!canManageShelter(shelterId)) return;
+      const days = ALL_DAYS.filter(d => document.getElementById('oh-day-' + d)?.checked);
+      const startHour = parseInt(document.getElementById('oh-start')?.value, 10) || 12;
+      const endHour = parseInt(document.getElementById('oh-end')?.value, 10) || 16;
+      const note = (document.getElementById('oh-note')?.value || '').trim() || 'Accueil libre';
+      state.openingHoursByShelter[shelterId] = {
+        days: days.length ? days : ['Lun', 'Sam'],
+        startHour,
+        endHour: Math.max(startHour + 1, endHour),
+        note
+      };
+      saveSharedData();
+      render();
+      toast('Plages d’ouverture mises à jour');
+    }
+
     function openVisit(animalId) {
       const s = currentShelter();
       const a = s.animals.find(x => x.id === animalId);
+      const cfg = getShelterHoursConfig(s.id);
+      const hours = buildHourSlots(cfg);
+      const key = (state.user?.email || state.user?.name || 'guest').toLowerCase();
+      const savedProfile = state.householdProfiles[key] || {};
+
       document.getElementById('visit-animal-id').value = animalId;
       document.getElementById('visit-title').textContent = `Rencontrer ${a.name}`;
       document.getElementById('visit-submit').style.backgroundColor = s.accent;
+      document.getElementById('visit-open-window-label').textContent = `${cfg.days.join(', ')} • ${cfg.startHour}h-${cfg.endHour}h`;
+
+      if (state.user?.name && !document.getElementById('visit-name').value) {
+        document.getElementById('visit-name').value = state.user.name;
+      }
+      if (state.user?.email && !document.getElementById('visit-contact').value) {
+        document.getElementById('visit-contact').value = state.user.email;
+      }
+      if (savedProfile.housing) document.getElementById('visit-housing').value = savedProfile.housing;
+      if (savedProfile.outdoor) document.getElementById('visit-outdoor').value = savedProfile.outdoor;
+      document.getElementById('visit-children').checked = Boolean(savedProfile.children);
+      document.getElementById('visit-has-dog').checked = Boolean(savedProfile.hasDog);
+      document.getElementById('visit-has-cat').checked = Boolean(savedProfile.hasCat);
+      document.getElementById('visit-fit').value = savedProfile.note || '';
+
+      document.getElementById('visit-days-grid').innerHTML = cfg.days.map((d, idx) => `
+        <label class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-xs font-medium cursor-pointer">
+          <input type="checkbox" name="visit-day" value="${d}" ${idx === 0 ? 'checked' : ''} class="accent-teal-600" />
+          <span>${d}</span>
+        </label>
+      `).join('');
+
+      document.getElementById('visit-hours-grid').innerHTML = hours.map((h, idx) => `
+        <label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-medium cursor-pointer">
+          <input type="checkbox" name="visit-hour" value="${h}" ${idx === 0 ? 'checked' : ''} class="accent-teal-600" />
+          <span>${h}</span>
+        </label>
+      `).join('');
+
       document.getElementById('visit-sheet').classList.remove('hidden');
     }
     function closeVisit() { document.getElementById('visit-sheet').classList.add('hidden'); }
+
     function submitVisit(e) {
       e.preventDefault();
       const s = currentShelter();
       const a = s.animals.find(x => x.id === document.getElementById('visit-animal-id').value);
       const requester = document.getElementById('visit-name').value.trim() || 'Utilisateur';
-      const slot = document.getElementById('visit-slot').value;
-      state.requests.unshift({ id: Date.now(), shelterId: s.id, animalId: a.id, animalName: a.name, requester, requesterEmail: state.user?.email||'', slot, status: 'En attente', pendingChange: null, history: ['Demande envoyée ('+slot+')'] });
-      pushAlert('staff', s.id, `Nouvelle demande RDV pour ${a.name} (${requester})`);
+      const contact = document.getElementById('visit-contact').value.trim();
+      const household = {
+        housing: document.getElementById('visit-housing').value,
+        outdoor: document.getElementById('visit-outdoor').value,
+        children: Boolean(document.getElementById('visit-children').checked),
+        hasDog: Boolean(document.getElementById('visit-has-dog').checked),
+        hasCat: Boolean(document.getElementById('visit-has-cat').checked),
+        note: document.getElementById('visit-fit').value.trim()
+      };
+      const key = (state.user?.email || requester || 'guest').toLowerCase();
+      state.householdProfiles[key] = household;
+
+      const days = Array.from(document.querySelectorAll('input[name="visit-day"]:checked')).map(i => i.value);
+      const hours = Array.from(document.querySelectorAll('input[name="visit-hour"]:checked')).map(i => i.value);
+      const finalDays = days.length ? days : [getShelterHoursConfig(s.id).days[0] || 'Sam'];
+      const finalHours = hours.length ? hours : ['12h'];
+      const slot = `${finalDays.join(', ')} • ${finalHours.join(', ')}`;
+
+      state.requests.unshift({
+        id: Date.now(),
+        shelterId: s.id,
+        animalId: a.id,
+        animalName: a.name,
+        requester,
+        contact,
+        requesterEmail: state.user?.email || '',
+        household,
+        days: finalDays,
+        hours: finalHours,
+        slot,
+        criteriaStatus: 'En attente',
+        alternativeAnimalId: null,
+        alternativeAnimalName: null,
+        blockReason: '',
+        status: 'En attente',
+        pendingChange: null,
+        history: ['Demande envoyée (' + slot + ')']
+      });
+      pushAlert('staff', s.id, `Nouvelle demande visite pour ${a.name} (${requester})`);
       saveSharedData();
-      e.target.reset(); closeVisit(); state.tab = 'rdv'; render(); toast('Demande envoyée');
+      e.target.reset();
+      closeVisit();
+      state.tab = 'rdv';
+      render();
+      toast('Demande envoyée (horaires indicatifs)');
+    }
+
+    function blockCriteriaAndProposeAlternative(reqId) {
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req || !canDeleteDirectly(req.shelterId)) return;
+      const s = SHELTERS.find(x => x.id === req.shelterId);
+      const reason = prompt('Motif du blocage critères (ex. jardin clôturé requis, pas d’autre chat) :', 'Critères foyer non compatibles avec ' + req.animalName) || 'Critères non compatibles';
+      const altSelect = document.getElementById('alt-animal-' + reqId);
+      const altId = altSelect ? altSelect.value : '';
+      const altAnimal = s?.animals.find(x => x.id === altId);
+
+      req.blockReason = reason;
+      if (altAnimal) {
+        req.criteriaStatus = 'Alternative proposée';
+        req.alternativeAnimalId = altAnimal.id;
+        req.alternativeAnimalName = altAnimal.name;
+        req.status = 'Alternative proposée';
+        req.history.push(`Critères bloqués (${reason}) → proposition : ${altAnimal.name}`);
+        pushAlert('user', req.shelterId, `Visite ${req.animalName} bloquée : alternative proposée avec ${altAnimal.name}.`);
+        toast('Alternative proposée : ' + altAnimal.name);
+      } else {
+        req.criteriaStatus = 'Bloqué (critères)';
+        req.alternativeAnimalId = null;
+        req.alternativeAnimalName = null;
+        req.status = 'Bloqué (critères)';
+        req.history.push(`Critères bloqués (${reason})`);
+        pushAlert('user', req.shelterId, `Visite ${req.animalName} bloquée : ${reason}`);
+        toast('Visite bloquée (critères)');
+      }
+      saveSharedData();
+      render();
+    }
+
+    function authorizeCriteriaVisit(reqId) {
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req || !canDeleteDirectly(req.shelterId)) return;
+      req.criteriaStatus = 'Autorisé';
+      req.blockReason = '';
+      req.status = 'Validé';
+      req.history.push(`Critères validés — passage indicatif : ${req.slot}`);
+      pushAlert('user', req.shelterId, `Critères OK pour ${req.animalName} ! Passage possible : ${req.slot}`);
+      saveSharedData();
+      render();
+      toast('Visite validée (reste affichée)');
+    }
+
+    function acceptAlternativeAnimal(reqId) {
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req || !req.alternativeAnimalId) return;
+      req.animalId = req.alternativeAnimalId;
+      req.animalName = req.alternativeAnimalName;
+      req.criteriaStatus = 'Autorisé';
+      req.status = 'Validé';
+      req.history.push(`Utilisateur a accepté l'alternative : ${req.animalName}`);
+      pushAlert('staff', req.shelterId, `${req.requester} a accepté l'alternative ${req.animalName}.`);
+      saveSharedData();
+      render();
+      toast('Alternative acceptée !');
+    }
+
+    function declineAlternativeAnimal(reqId) {
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req) return;
+      req.status = 'Clôturé';
+      req.history.push('Utilisateur a décliné la proposition alternative');
+      saveSharedData();
+      render();
+      toast('Proposition déclinée');
+    }
+
+    function getDayLoadEstimates(shelterId) {
+      const cfg = getShelterHoursConfig(shelterId);
+      const list = state.requests.filter(r => r.shelterId === shelterId && r.status !== 'Bloqué (critères)' && r.status !== 'Clôturé');
+      return ALL_DAYS.map((day, i) => {
+        const isOpen = cfg.days.includes(day);
+        const count = list.filter(r => (r.days || []).includes(day)).length;
+        const staffNeeded = count >= 4 ? 4 : count >= 2 ? 3 : count === 1 ? 2 : 1;
+        const advice = !isOpen
+          ? 'Fermé — entretien / admin'
+          : count >= 4
+          ? 'Renfort bénévoles accueil'
+          : count >= 2
+          ? 'Équipe standard'
+          : 'Calme — ménage & box OK';
+        return { day, dayIndex: i, isOpen, count, staffNeeded, advice };
+      });
     }
 
     function saveLocalSession(user) {
