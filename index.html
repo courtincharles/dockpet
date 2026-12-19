@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>Dock&Pet — Mobile</title>
+  <title>Dock&Pet — Mobile v12</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -439,6 +439,13 @@
         { email: ADMIN_EMAIL, role: 'super_admin', shelterId: null }
       ],
       needsDone: {},
+      staffAssignments: [
+        { email: 'courtincharles@hotmail.fr', role: 'super_admin', shelterIds: ['perpignan', 'toulouse', 'montpellier'] }
+      ],
+      tasksByShelter: {},
+      stockByShelter: {},
+      taskFilter: 'all',
+      planningSubtab: 'tasks',
       draftPhotoDataUrl: null,
       editPhotoDataUrl: null,
       editShelterPhotoDataUrl: null,
@@ -465,7 +472,10 @@
           alerts: state.alerts,
           openingHoursByShelter: state.openingHoursByShelter,
           householdProfiles: state.householdProfiles,
-          roleAssignments: state.roleAssignments
+          roleAssignments: state.roleAssignments,
+          staffAssignments: state.staffAssignments,
+          tasksByShelter: state.tasksByShelter,
+          stockByShelter: state.stockByShelter
         };
         localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payload));
       } catch (_) {}
@@ -491,6 +501,9 @@
         if (data.openingHoursByShelter) state.openingHoursByShelter = { ...data.openingHoursByShelter };
         if (data.householdProfiles) state.householdProfiles = { ...data.householdProfiles };
         if (Array.isArray(data.roleAssignments) && data.roleAssignments.length) state.roleAssignments = data.roleAssignments;
+        if (Array.isArray(data.staffAssignments) && data.staffAssignments.length) state.staffAssignments = data.staffAssignments;
+        if (data.tasksByShelter && typeof data.tasksByShelter === 'object') state.tasksByShelter = data.tasksByShelter;
+        if (data.stockByShelter && typeof data.stockByShelter === 'object') state.stockByShelter = data.stockByShelter;
       } catch (_) {}
     }
 
@@ -902,9 +915,10 @@
 
     function enforceStaffScope() {
       if (!state.user || !isRestrictedStaff()) return;
-      const assignedId = state.user.shelterId || SHELTERS[0]?.id || 'perpignan';
-      const exists = SHELTERS.some(sh => sh.id === assignedId);
-      const targetId = exists ? assignedId : (SHELTERS[0]?.id || 'perpignan');
+      const assignedList = getUserAssignedShelterIds(state.user.email);
+      const preferred = state.shelterId || state.user.shelterId || assignedList[0] || SHELTERS[0]?.id || 'perpignan';
+      const validPreferred = assignedList.length ? (assignedList.includes(preferred) ? preferred : assignedList[0]) : preferred;
+      const targetId = SHELTERS.some(sh => sh.id === validPreferred) ? validPreferred : (SHELTERS[0]?.id || 'perpignan');
       state.user.shelterId = targetId;
       state.shelterId = targetId;
       if (state.screen !== 'shelter') state.screen = 'shelter';
@@ -1820,6 +1834,318 @@
       }).join('');
     }
 
+
+    /* --- V12 : MULTI-REFUGES BÉNÉVOLE, TASK MANAGER & STOCK -> BESOINS --- */
+    const TASK_CATEGORIES = ['Box & Ménage', 'Balades', 'Soins', 'Accueil', 'Logistique'];
+    const STOCK_CATEGORIES = [
+      { id: 'food', label: 'Alimentaire', icon: '🍖', publicAllowed: true },
+      { id: 'utility', label: 'Utilitaire', icon: '🧸', publicAllowed: true },
+      { id: 'medical', label: 'Médicamenteux', icon: '🩺', publicAllowed: false }
+    ];
+
+    function getUserAssignedShelterIds(email = state.user?.email) {
+      const clean = (email || '').trim().toLowerCase();
+      if (!clean) return [];
+      const fromStaff = state.staffAssignments.find(a => (a.email || '').toLowerCase() === clean);
+      if (fromStaff && Array.isArray(fromStaff.shelterIds) && fromStaff.shelterIds.length) {
+        return [...new Set(fromStaff.shelterIds)];
+      }
+      const fromRole = state.roleAssignments.find(r => (r.email || '').toLowerCase() === clean);
+      if (fromRole?.shelterId) return [fromRole.shelterId];
+      if (clean === ADMIN_EMAIL) return SHELTERS.map(s => s.id);
+      return [];
+    }
+
+    function getShelterRoleForUser(shelterId, email = state.user?.email) {
+      const clean = (email || '').trim().toLowerCase();
+      if (clean === ADMIN_EMAIL) return 'super_admin';
+      const fromStaff = state.staffAssignments.find(a => (a.email || '').toLowerCase() === clean);
+      if (fromStaff) {
+        if (fromStaff.role === 'super_admin') return 'super_admin';
+        if ((fromStaff.shelterIds || []).includes(shelterId)) return fromStaff.role || 'volunteer';
+      }
+      const fromRole = state.roleAssignments.find(r => (r.email || '').toLowerCase() === clean);
+      if (fromRole && fromRole.shelterId === shelterId) return fromRole.role;
+      return 'user';
+    }
+
+    function ensureTaskAndStockBuckets(shelterId) {
+      if (!Array.isArray(state.tasksByShelter[shelterId])) {
+        state.tasksByShelter[shelterId] = [
+          {
+            id: 't_' + shelterId + '_1',
+            shelterId,
+            title: 'Nettoyage box & litières matin',
+            category: 'Box & Ménage',
+            day: 'Lun',
+            slot: '09h-11h',
+            assigneeEmail: '',
+            status: 'open',
+            note: 'Priorité avant ouverture',
+            createdBy: 'Admin'
+          },
+          {
+            id: 't_' + shelterId + '_2',
+            shelterId,
+            title: 'Accueil & visite familles',
+            category: 'Accueil',
+            day: 'Sam',
+            slot: '14h-17h',
+            assigneeEmail: '',
+            status: 'open',
+            note: 'Pic de fréquentation estimé',
+            createdBy: 'Admin'
+          }
+        ];
+      }
+      if (!Array.isArray(state.stockByShelter[shelterId])) {
+        state.stockByShelter[shelterId] = [
+          { id: 'st_' + shelterId + '_1', name: 'Croquettes chiot / chaton', kind: 'food', qty: 4, minQty: 5, unit: 'sacs', autoNeedId: null, medicalApproved: true },
+          { id: 'st_' + shelterId + '_2', name: 'Couvertures & alèses', kind: 'utility', qty: 8, minQty: 4, unit: 'lots', autoNeedId: null, medicalApproved: true },
+          { id: 'st_' + shelterId + '_3', name: 'Antiparasitaires / pansements', kind: 'medical', qty: 2, minQty: 3, unit: 'boîtes', autoNeedId: null, medicalApproved: false }
+        ];
+      }
+    }
+
+    function getAllTasksFlat() {
+      const out = [];
+      SHELTERS.forEach(sh => {
+        ensureTaskAndStockBuckets(sh.id);
+        (state.tasksByShelter[sh.id] || []).forEach(t => out.push({ ...t, shelterId: sh.id }));
+      });
+      return out;
+    }
+
+    function getVolunteerDayConflict(email, day, excludeShelterId = null, excludeTaskId = null) {
+      const clean = (email || '').trim().toLowerCase();
+      if (!clean || !day) return null;
+      const all = getAllTasksFlat();
+      return all.find(t =>
+        (t.assigneeEmail || '').toLowerCase() === clean &&
+        t.day === day &&
+        t.status === 'accepted' &&
+        !(t.shelterId === excludeShelterId && t.id === excludeTaskId)
+      ) || null;
+    }
+
+    function getKnownVolunteersForShelter(shelterId) {
+      const emails = new Set();
+      state.staffAssignments.forEach(a => {
+        if (a.role === 'volunteer' && (a.shelterIds || []).includes(shelterId)) emails.add(a.email.toLowerCase());
+      });
+      state.roleAssignments.forEach(r => {
+        if (r.role === 'volunteer' && r.shelterId === shelterId) emails.add(r.email.toLowerCase());
+      });
+      return [...emails];
+    }
+
+    async function assignStaffMultiShelter(e) {
+      e.preventDefault();
+      if (!isSuperAdmin()) return toast('Réservé au Super-Admin');
+      const email = (document.getElementById('staff-multi-email')?.value || '').trim().toLowerCase();
+      const role = document.getElementById('staff-multi-role')?.value || 'volunteer';
+      const checkedIds = Array.from(document.querySelectorAll('input[name="staff-multi-shelter"]:checked')).map(i => i.value);
+      if (!email) return;
+      if (role !== 'super_admin' && !checkedIds.length) return toast('Sélectionnez au moins 1 refuge');
+
+      const idx = state.staffAssignments.findIndex(a => (a.email || '').toLowerCase() === email);
+      const entry = { email, role, shelterIds: role === 'super_admin' ? SHELTERS.map(s => s.id) : checkedIds };
+      if (idx >= 0) state.staffAssignments[idx] = entry;
+      else state.staffAssignments.push(entry);
+
+      const primaryShelter = checkedIds[0] || null;
+      const rIdx = state.roleAssignments.findIndex(r => (r.email || '').toLowerCase() === email);
+      if (rIdx >= 0) {
+        state.roleAssignments[rIdx].role = role;
+        state.roleAssignments[rIdx].shelterId = primaryShelter;
+      } else {
+        state.roleAssignments.push({ email, role, shelterId: primaryShelter });
+      }
+      saveSharedData();
+      render();
+      toast(`Affectation enregistrée (${entry.shelterIds.length} refuge(s))`);
+    }
+
+    async function createShelterTask(e, shelterId) {
+      e.preventDefault();
+      if (!canManageShelter(shelterId)) return;
+      ensureTaskAndStockBuckets(shelterId);
+      const title = (document.getElementById('task-title')?.value || '').trim();
+      const category = document.getElementById('task-category')?.value || 'Box & Ménage';
+      const day = document.getElementById('task-day')?.value || 'Lun';
+      const slot = (document.getElementById('task-slot')?.value || '09h-12h').trim();
+      const assigneeEmail = (document.getElementById('task-assignee')?.value || '').trim().toLowerCase();
+      const note = (document.getElementById('task-note')?.value || '').trim();
+      if (!title) return;
+
+      if (assigneeEmail) {
+        const conflict = getVolunteerDayConflict(assigneeEmail, day, shelterId, null);
+        if (conflict) {
+          const other = SHELTERS.find(s => s.id === conflict.shelterId);
+          return toast(`Conflit : déjà engagé le ${day} chez ${other?.name || 'un autre refuge'}`);
+        }
+      }
+
+      state.tasksByShelter[shelterId].unshift({
+        id: 't_' + Date.now(),
+        shelterId,
+        title,
+        category,
+        day,
+        slot,
+        assigneeEmail,
+        status: assigneeEmail ? 'proposed' : 'open',
+        note,
+        createdBy: state.user?.email || 'Admin'
+      });
+      pushAlert('staff', shelterId, `Nouvelle tâche : ${title} (${day})`);
+      saveSharedData();
+      render();
+      toast('Tâche ajoutée au planning');
+    }
+
+    function respondToTask(shelterId, taskId, decision) {
+      ensureTaskAndStockBuckets(shelterId);
+      const list = state.tasksByShelter[shelterId] || [];
+      const t = list.find(x => x.id === taskId);
+      if (!t) return;
+      const myEmail = (state.user?.email || '').toLowerCase();
+
+      if (decision === 'claim') {
+        const conflict = getVolunteerDayConflict(myEmail, t.day, shelterId, t.id);
+        if (conflict) {
+          const other = SHELTERS.find(s => s.id === conflict.shelterId);
+          return toast(`Jour déjà pris chez ${other?.name || 'un autre refuge'}`);
+        }
+        t.assigneeEmail = myEmail;
+        t.status = 'accepted';
+        toast('Mission acceptée et verrouillée sur ce jour');
+      } else if (decision === 'accept') {
+        const conflict = getVolunteerDayConflict(t.assigneeEmail || myEmail, t.day, shelterId, t.id);
+        if (conflict) {
+          const other = SHELTERS.find(s => s.id === conflict.shelterId);
+          return toast(`Conflit détecté le ${t.day} avec ${other?.name || 'un autre refuge'}`);
+        }
+        t.assigneeEmail = t.assigneeEmail || myEmail;
+        t.status = 'accepted';
+        toast('Disponibilité acceptée');
+      } else if (decision === 'decline') {
+        t.status = 'declined';
+        t.assigneeEmail = '';
+        toast('Disponibilité refusée — mission à réattribuer');
+      } else if (decision === 'done') {
+        t.status = 'done';
+        toast('Tâche marquée comme faite');
+      } else if (decision === 'reopen') {
+        t.status = 'open';
+        t.assigneeEmail = '';
+        toast('Mission remise en libre-service');
+      }
+      saveSharedData();
+      render();
+    }
+
+    function deleteShelterTask(shelterId, taskId) {
+      if (!canDeleteDirectly(shelterId)) return toast('Réservé à l’Admin refuge');
+      state.tasksByShelter[shelterId] = (state.tasksByShelter[shelterId] || []).filter(t => t.id !== taskId);
+      saveSharedData();
+      render();
+      toast('Tâche supprimée');
+    }
+
+    function syncStockToNeeds(shelterId, item) {
+      ensureShelterBuckets(shelterId);
+      const needs = state.needsByShelter[shelterId] || [];
+      const isLow = Number(item.qty) <= Number(item.minQty);
+      const catInfo = STOCK_CATEGORIES.find(c => c.id === item.kind) || STOCK_CATEGORIES[0];
+
+      if (item.kind === 'medical' && !item.medicalApproved) {
+        return;
+      }
+
+      const existingIdx = needs.findIndex(n => (item.autoNeedId && n.id === item.autoNeedId) || n._stockId === item.id);
+      if (isLow) {
+        const deficit = Math.max(1, Number(item.minQty) - Number(item.qty) + 1);
+        const payload = {
+          id: item.autoNeedId || ('need_auto_' + item.id),
+          _stockId: item.id,
+          title: `${item.name} (stock bas)`,
+          category: catInfo.label,
+          qty: `${deficit} ${item.unit || 'unités'}`,
+          urgent: Number(item.qty) === 0,
+          note: `Auto-stock : reste ${item.qty} / seuil ${item.minQty}`,
+          done: false
+        };
+        item.autoNeedId = payload.id;
+        if (existingIdx >= 0) needs[existingIdx] = payload;
+        else needs.unshift(payload);
+        pushAlert('staff', shelterId, `Stock bas → Besoin publié : ${item.name}`);
+      } else if (existingIdx >= 0) {
+        needs[existingIdx].done = true;
+        needs[existingIdx].note = `Stock rétabli (${item.qty} ${item.unit || ''})`;
+      }
+    }
+
+    function adjustStockQty(shelterId, stockId, delta) {
+      if (!canManageShelter(shelterId)) return;
+      ensureTaskAndStockBuckets(shelterId);
+      const item = (state.stockByShelter[shelterId] || []).find(x => x.id === stockId);
+      if (!item) return;
+      item.qty = Math.max(0, Number(item.qty || 0) + delta);
+      syncStockToNeeds(shelterId, item);
+      saveSharedData();
+      if (typeof syncShelterNeeds === 'function') syncShelterNeeds(shelterId);
+      render();
+      toast(delta < 0 ? 'Stock décrémenté' : 'Stock réapprovisionné');
+    }
+
+    function toggleMedicalApproval(shelterId, stockId) {
+      if (!canDeleteDirectly(shelterId)) return toast('Validation médicale réservée à l’Admin refuge');
+      ensureTaskAndStockBuckets(shelterId);
+      const item = (state.stockByShelter[shelterId] || []).find(x => x.id === stockId);
+      if (!item) return;
+      item.medicalApproved = !item.medicalApproved;
+      syncStockToNeeds(shelterId, item);
+      saveSharedData();
+      if (typeof syncShelterNeeds === 'function') syncShelterNeeds(shelterId);
+      render();
+      toast(item.medicalApproved ? 'Demande médicale autorisée dans Besoins' : 'Demande médicale masquée au public');
+    }
+
+    function addStockItem(e, shelterId) {
+      e.preventDefault();
+      if (!canManageShelter(shelterId)) return;
+      ensureTaskAndStockBuckets(shelterId);
+      const name = (document.getElementById('stock-name')?.value || '').trim();
+      const kind = document.getElementById('stock-kind')?.value || 'food';
+      const qty = Math.max(0, parseInt(document.getElementById('stock-qty')?.value, 10) || 0);
+      const minQty = Math.max(1, parseInt(document.getElementById('stock-min')?.value, 10) || 3);
+      const unit = (document.getElementById('stock-unit')?.value || 'unités').trim();
+      if (!name) return;
+
+      const item = {
+        id: 'st_' + Date.now(),
+        name,
+        kind,
+        qty,
+        minQty,
+        unit,
+        autoNeedId: null,
+        medicalApproved: kind !== 'medical'
+      };
+      syncStockToNeeds(shelterId, item);
+      state.stockByShelter[shelterId].unshift(item);
+      saveSharedData();
+      if (typeof syncShelterNeeds === 'function') syncShelterNeeds(shelterId);
+      render();
+      toast('Article ajouté au stock');
+    }
+
+    function switchActiveVolunteerShelter(shelterId) {
+      if (!shelterId) return;
+      openShelter(shelterId);
+    }
+
     /* --- RENDU --- */
     function render() {
       try {
@@ -1973,6 +2299,39 @@
           </section>
 
           <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <h2 class="font-bold text-base">Affectations multi-refuges (Bénévoles)</h2>
+              <span class="text-[10px] font-semibold bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full">Jours distincts</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Un bénévole peut être rattaché à plusieurs refuges en même temps (pas le même jour).</p>
+            <form onsubmit="assignStaffMultiShelter(event)" class="space-y-2.5">
+              <input id="staff-multi-email" type="email" required placeholder="E-mail du bénévole / admin" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <select id="staff-multi-role" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                <option value="volunteer">Bénévole multi-refuges</option>
+                <option value="shelter_admin">Admin refuge</option>
+                <option value="super_admin">Super-Admin</option>
+              </select>
+              <div class="flex flex-wrap gap-1.5">
+                ${SHELTERS.map(sh => `
+                  <label class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs cursor-pointer">
+                    <input type="checkbox" name="staff-multi-shelter" value="${sh.id}" class="accent-teal-600" />
+                    <span>${sh.name}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold">Enregistrer les refuges assignés</button>
+            </form>
+            <div class="space-y-1.5 pt-1 border-t border-slate-100">
+              ${state.staffAssignments.map(a => `
+                <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-xl px-2.5 py-1.5">
+                  <span class="font-medium truncate">${a.email}</span>
+                  <span class="text-[10px] text-teal-800 font-semibold shrink-0">${(a.shelterIds || []).length} refuge(s)</span>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 class="font-bold text-base">Attribuer un rôle & un refuge</h2>
             <p class="text-[11px] text-slate-500">Les comptes Admin refuge et Bénévole ne voient et ne gèrent que le refuge attribué ici.</p>
             <form onsubmit="assignRole(event)" class="space-y-2.5">
@@ -2009,7 +2368,18 @@
       headerTitle.textContent = s.name;
       headerSub.textContent = shelterAdmin ? `${s.city} • Admin` : (volunteer ? `${s.city} • Bénévole` : s.city);
       headerActions.innerHTML = `
-        ${!isRestrictedStaff() ? `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>` : ''}
+        ${(() => {
+          const mine = getUserAssignedShelterIds(state.user?.email);
+          if (isRestrictedStaff() && mine.length > 1) {
+            return `<select onchange="switchActiveVolunteerShelter(this.value)" class="text-[11px] font-semibold bg-teal-50 text-teal-900 border border-teal-200 rounded-lg px-1.5 py-1 max-w-[118px]">
+              ${mine.map(id => {
+                const sh = SHELTERS.find(x => x.id === id);
+                return sh ? `<option value="${sh.id}" ${sh.id===s.id?'selected':''}>${sh.name.replace(/^Refuge (de |d')/i,'')}</option>` : '';
+              }).join('')}
+            </select>`;
+          }
+          return !isRestrictedStaff() ? `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>` : '';
+        })()}
         <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
       `;
 
@@ -2236,78 +2606,240 @@
           ${renderRequestsHtml(s, list, canManage, volunteer, canDelete)}
         `;
       } else if (state.tab === 'planning' && canManage) {
-        const cfg = getShelterHoursConfig(s.id) || { days: [], startHour: 12, endHour: 16, note: '' };
+        ensureTaskAndStockBuckets(s.id);
+        const cfg = getShelterHoursConfig(s.id) || { days: ['Lun','Mar','Mer','Jeu','Ven','Sam'], startHour: 14, endHour: 18, note: '' };
         const loads = getDayLoadEstimates(s.id);
         const maxCount = Math.max(1, ...loads.map(l => l.count));
         const busiest = [...loads].sort((a,b) => b.count - a.count)[0];
         const quietest = loads.filter(l => l.isOpen).sort((a,b) => a.count - b.count)[0];
+        const myEmail = (state.user?.email || '').toLowerCase();
+        const myShelters = getUserAssignedShelterIds(myEmail);
+        const myAllTasks = getAllTasksFlat().filter(t => (t.assigneeEmail || '').toLowerCase() === myEmail && t.status !== 'declined');
+        const shelterTasks = (state.tasksByShelter[s.id] || []).filter(t => state.taskFilter === 'all' ? true : t.status === state.taskFilter);
+        const stockList = state.stockByShelter[s.id] || [];
+        const knownVols = getKnownVolunteersForShelter(s.id);
 
         main.innerHTML = `
-          <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-            <div class="flex items-center justify-between">
-              <h2 class="font-bold text-base">Planning de charge (indicatif)</h2>
-              <span class="text-[10px] font-semibold bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full">Bénévoles & ménage</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-[11px]">
-              <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
-                <p class="font-bold text-amber-900">Pic prévu : ${busiest?.day || '-'}</p>
-                <p class="text-amber-800">${busiest?.count || 0} visite(s) • ${busiest?.staffNeeded || 1} bénévoles</p>
-              </div>
-              <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2">
-                <p class="font-bold text-emerald-900">Plus calme : ${quietest?.day || '-'}</p>
-                <p class="text-emerald-800">Idéal ménage & box</p>
-              </div>
-            </div>
-          </section>
+          <div class="bg-white border border-slate-200 rounded-2xl p-1.5 grid grid-cols-3 gap-1 shadow-sm">
+            ${[['tasks','📋 Tâches'],['stock','📦 Stock'],['meteo','📊 Flux & Horaires']].map(([k,lbl]) => `
+              <button type="button" onclick="state.planningSubtab='${k}';render()" class="py-2 rounded-xl text-[11px] font-semibold ${state.planningSubtab===k?'text-white':'text-slate-600 bg-slate-50'}" style="${state.planningSubtab===k?`background:${s.accent}`:''}">${lbl}</button>
+            `).join('')}
+          </div>
 
-          <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-            <p class="text-xs font-bold text-slate-900">Frise d'affluence estimée (style Gantt)</p>
-            ${loads.map(l => {
-              const widthPct = l.isOpen ? Math.max(16, Math.round((l.count / maxCount) * 84)) : 100;
-              const leftPct = Math.min(70, l.dayIndex * 8);
-              const color = !l.isOpen ? '#94a3b8' : l.count >= 4 ? '#e11d48' : l.count >= 2 ? '#d97706' : '#059669';
-              return `
-                <div class="space-y-1">
-                  <div class="flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-slate-800">${l.day}</span>
-                    <span class="text-slate-500">${l.isOpen ? `${l.count} visite(s) • ${l.staffNeeded} bénév.` : 'Fermé'}</span>
-                  </div>
-                  <div class="gantt-track">
-                    <div class="gantt-bar" style="left:${l.isOpen ? leftPct : 0}%;width:${l.isOpen ? widthPct : 100}%;background:${color};">
-                      ${l.isOpen ? `${l.count} pers.` : 'Entretien / Ménage'}
+          ${state.planningSubtab === 'tasks' ? `
+            ${myShelters.length > 1 ? `
+              <section class="bg-teal-50/70 border border-teal-200 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-bold text-teal-950">🌐 Mes missions multi-refuges (${myAllTasks.length})</p>
+                  <span class="text-[10px] font-semibold bg-white text-teal-800 px-2 py-0.5 rounded-full border border-teal-200">1 jour = 1 refuge</span>
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  ${ALL_DAYS.map(d => {
+                    const dayTasks = myAllTasks.filter(t => t.day === d && t.status === 'accepted');
+                    const shNames = dayTasks.map(t => (SHELTERS.find(x => x.id === t.shelterId)?.name || t.shelterId).replace(/^Refuge (de |d')/i,''));
+                    return `<div class="shrink-0 rounded-xl px-2.5 py-1.5 border ${dayTasks.length ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-500 border-slate-200'} text-[10px]">
+                      <p class="font-bold">${d}</p>
+                      <p class="truncate max-w-[78px]">${dayTasks.length ? shNames.join(', ') : 'Libre'}</p>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </section>
+            ` : ''}
+
+            <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <h2 class="font-bold text-sm">Nouvelle tâche • ${s.name}</h2>
+                <span class="text-[10px] text-slate-500">Pic : ${busiest?.day || 'Sam'} (${busiest?.count || 0} visites)</span>
+              </div>
+              <form onsubmit="createShelterTask(event,'${s.id}')" class="space-y-2">
+                <input id="task-title" required placeholder="Ex. Sortie chiens, nettoyage box A..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <div class="grid grid-cols-3 gap-1.5">
+                  <select id="task-category" class="border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
+                    ${TASK_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+                  </select>
+                  <select id="task-day" class="border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
+                    ${ALL_DAYS.map(d => {
+                      const cnt = loads.find(l => l.day === d)?.count || 0;
+                      return `<option value="${d}">${d} (${cnt}v)</option>`;
+                    }).join('')}
+                  </select>
+                  <input id="task-slot" value="09h-12h" placeholder="Créneau" class="border border-slate-300 rounded-xl px-2 py-2 text-xs" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="task-assignee" list="vol-list-${s.id}" placeholder="Bénévole (vide = libre)" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs" />
+                  <datalist id="vol-list-${s.id}">${knownVols.map(v => `<option value="${v}">`).join('')}</datalist>
+                  <input id="task-note" placeholder="Consigne courte" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs" />
+                </div>
+                <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">＋ Ajouter au planning</button>
+              </form>
+            </section>
+
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+              ${[['all','Toutes'],['open','À prendre'],['proposed','À valider'],['accepted','Confirmées'],['done','Faites']].map(([k,lbl]) => `
+                <button type="button" onclick="state.taskFilter='${k}';render()" class="px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${state.taskFilter===k?'bg-slate-900 text-white':'bg-white border border-slate-200 text-slate-700'}">${lbl}</button>
+              `).join('')}
+            </div>
+
+            <div class="space-y-2">
+              ${shelterTasks.length ? shelterTasks.map(t => {
+                const isMine = (t.assigneeEmail || '').toLowerCase() === myEmail;
+                const conflict = t.assigneeEmail ? getVolunteerDayConflict(t.assigneeEmail, t.day, s.id, t.id) : null;
+                const conflictShelter = conflict ? SHELTERS.find(x => x.id === conflict.shelterId) : null;
+                const badgeMap = {
+                  open: 'bg-sky-100 text-sky-800',
+                  proposed: 'bg-amber-100 text-amber-900',
+                  accepted: 'bg-emerald-100 text-emerald-800',
+                  declined: 'bg-rose-100 text-rose-800',
+                  done: 'bg-slate-200 text-slate-700'
+                };
+                return `
+                  <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2 shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="text-[10px] font-semibold text-slate-500">${t.category} • ${t.day} ${t.slot}</p>
+                        <p class="text-sm font-bold text-slate-900">${t.title}</p>
+                        <p class="text-[11px] text-slate-600">${t.assigneeEmail ? `Assignée : ${t.assigneeEmail}` : 'Mission ouverte (libre-service)'}</p>
+                      </div>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${badgeMap[t.status] || 'bg-slate-100'}">${t.status}</span>
+                    </div>
+                    ${t.note ? `<p class="text-[11px] text-slate-500">💬 ${t.note}</p>` : ''}
+                    ${conflict ? `<p class="text-[10px] bg-rose-50 border border-rose-200 text-rose-800 rounded-lg px-2 py-1">⚠️ Conflit le ${t.day} : déjà pris chez ${conflictShelter?.name || 'un autre refuge'}</p>` : ''}
+                    <div class="flex flex-wrap gap-1.5">
+                      ${t.status === 'open' || t.status === 'declined' ? `<button type="button" onclick="respondToTask('${s.id}','${t.id}','claim')" class="px-2.5 py-1.5 rounded-lg bg-teal-700 text-white text-[11px] font-semibold">Prendre la mission</button>` : ''}
+                      ${t.status === 'proposed' && (isMine || canDelete) ? `
+                        <button type="button" onclick="respondToTask('${s.id}','${t.id}','accept')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">✓ Accepter</button>
+                        <button type="button" onclick="respondToTask('${s.id}','${t.id}','decline')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold">✕ Refuser</button>
+                      ` : ''}
+                      ${t.status === 'accepted' ? `<button type="button" onclick="respondToTask('${s.id}','${t.id}','done')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-semibold">Marquer fait</button>` : ''}
+                      ${canDelete ? `
+                        <button type="button" onclick="respondToTask('${s.id}','${t.id}','reopen')" class="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">Rouvrir</button>
+                        <button type="button" onclick="deleteShelterTask('${s.id}','${t.id}')" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold">Suppr.</button>
+                      ` : ''}
                     </div>
                   </div>
-                  <p class="text-[10px] text-slate-500">${l.advice}</p>
+                `;
+              }).join('') : `<p class="text-xs text-slate-500 text-center py-4">Aucune tâche dans ce filtre.</p>`}
+            </div>
+          ` : state.planningSubtab === 'stock' ? `
+            <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="font-bold text-sm">Stock rapide → Besoins publics</h2>
+                  <p class="text-[10px] text-slate-500">Alimentaire & utilitaire bas = requête auto dans Besoins. Médicamenteux = validation admin.</p>
                 </div>
-              `;
-            }).join('')}
-          </section>
+              </div>
+              <form onsubmit="addStockItem(event,'${s.id}')" class="space-y-2 pt-1 border-t border-slate-100">
+                <input id="stock-name" required placeholder="Article (ex. Pâtée senior, compresses)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <div class="grid grid-cols-4 gap-1.5">
+                  <select id="stock-kind" class="col-span-2 border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
+                    <option value="food">🍖 Alimentaire</option>
+                    <option value="utility">🧸 Utilitaire</option>
+                    <option value="medical">🩺 Médicament</option>
+                  </select>
+                  <input id="stock-qty" type="number" min="0" value="2" placeholder="Qté" class="border border-slate-300 rounded-xl px-2 py-2 text-xs" />
+                  <input id="stock-min" type="number" min="1" value="3" placeholder="Seuil" class="border border-slate-300 rounded-xl px-2 py-2 text-xs" />
+                </div>
+                <div class="flex gap-2">
+                  <input id="stock-unit" value="unités" placeholder="Unité (sacs, boîtes...)" class="flex-1 border border-slate-300 rounded-xl px-2.5 py-2 text-xs" />
+                  <button type="submit" class="px-4 py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">＋ Ajouter</button>
+                </div>
+              </form>
+            </section>
 
-          ${canDelete ? `
-            <form onsubmit="saveOpeningHours(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-              <p class="text-xs font-bold text-slate-900">Plages d'ouverture proposées aux visiteurs</p>
-              <div class="flex flex-wrap gap-1.5">
-                ${ALL_DAYS.map(d => `
-                  <label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] cursor-pointer">
-                    <input id="oh-day-${d}" type="checkbox" ${cfg.days.includes(d) ? 'checked' : ''} class="accent-teal-600" />
-                    <span>${d}</span>
-                  </label>
-                `).join('')}
+            <div class="space-y-2">
+              ${stockList.map(item => {
+                const isLow = Number(item.qty) <= Number(item.minQty);
+                const cat = STOCK_CATEGORIES.find(c => c.id === item.kind) || STOCK_CATEGORIES[0];
+                return `
+                  <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2 shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="text-[10px] font-semibold text-slate-500">${cat.icon} ${cat.label}</p>
+                        <p class="text-sm font-bold text-slate-900">${item.name}</p>
+                        <p class="text-[11px] ${isLow ? 'text-rose-700 font-semibold' : 'text-emerald-700'}">Stock : ${item.qty} ${item.unit || ''} (seuil : ${item.minQty})</p>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="adjustStockQty('${s.id}','${item.id}',-1)" class="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm">−</button>
+                        <button type="button" onclick="adjustStockQty('${s.id}','${item.id}',1)" class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-sm">+</button>
+                      </div>
+                    </div>
+                    ${item.kind === 'medical' ? `
+                      <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 text-[10px]">
+                        <span class="text-amber-900 font-medium">${item.medicalApproved ? '✓ Visible dans Besoins publics' : '🔒 Brouillon médical (validation admin)'}</span>
+                        ${canDelete ? `<button type="button" onclick="toggleMedicalApproval('${s.id}','${item.id}')" class="font-bold text-amber-950 underline">${item.medicalApproved ? 'Masquer' : 'Autoriser'}</button>` : ''}
+                      </div>
+                    ` : (isLow ? `<p class="text-[10px] text-teal-800 bg-teal-50 rounded-lg px-2 py-1">↗ Requête publiée automatiquement dans l'onglet Besoins</p>` : '')}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <h2 class="font-bold text-base">Flux visiteurs & charge</h2>
+                <span class="text-[10px] font-semibold bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full">Bénévoles & ménage</span>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="text-[10px] text-slate-500 block">Heure début</label>
-                  <input id="oh-start" type="number" min="6" max="20" value="${cfg.startHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
+              <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
+                  <p class="font-bold text-amber-900">Pic prévu : ${busiest?.day || '-'}</p>
+                  <p class="text-amber-800">${busiest?.count || 0} visite(s) • ${busiest?.staffNeeded || 1} bénévoles</p>
                 </div>
-                <div>
-                  <label class="text-[10px] text-slate-500 block">Heure fin</label>
-                  <input id="oh-end" type="number" min="7" max="22" value="${cfg.endHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2">
+                  <p class="font-bold text-emerald-900">Plus calme : ${quietest?.day || '-'}</p>
+                  <p class="text-emerald-800">Idéal ménage & box</p>
                 </div>
               </div>
-              <input id="oh-note" value="${(cfg.note || '').replace(/"/g, '&quot;')}" placeholder="Consigne" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-              <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Enregistrer la plage d'ouverture</button>
-            </form>
-          ` : ''}
+            </section>
+
+            <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+              <p class="text-xs font-bold text-slate-900">Frise d'affluence estimée (style Gantt)</p>
+              ${loads.map(l => {
+                const widthPct = l.isOpen ? Math.max(16, Math.round((l.count / maxCount) * 84)) : 100;
+                const leftPct = Math.min(70, l.dayIndex * 8);
+                const color = !l.isOpen ? '#94a3b8' : l.count >= 4 ? '#e11d48' : l.count >= 2 ? '#d97706' : '#059669';
+                return `
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span class="font-bold text-slate-800">${l.day}</span>
+                      <span class="text-slate-500">${l.isOpen ? `${l.count} visite(s) • ${l.staffNeeded} bénév.` : 'Fermé'}</span>
+                    </div>
+                    <div class="gantt-track">
+                      <div class="gantt-bar" style="left:${l.isOpen ? leftPct : 0}%;width:${l.isOpen ? widthPct : 100}%;background:${color};">
+                        ${l.isOpen ? `${l.count} pers.` : 'Entretien / Ménage'}
+                      </div>
+                    </div>
+                    <p class="text-[10px] text-slate-500">${l.advice}</p>
+                  </div>
+                `;
+              }).join('')}
+            </section>
+
+            ${canDelete ? `
+              <form onsubmit="saveOpeningHours(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+                <p class="text-xs font-bold text-slate-900">Plages d'ouverture proposées aux visiteurs</p>
+                <div class="flex flex-wrap gap-1.5">
+                  ${ALL_DAYS.map(d => `
+                    <label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] cursor-pointer">
+                      <input id="oh-day-${d}" type="checkbox" ${cfg.days.includes(d) ? 'checked' : ''} class="accent-teal-600" />
+                      <span>${d}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10px] text-slate-500 block">Heure début</label>
+                    <input id="oh-start" type="number" min="6" max="20" value="${cfg.startHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-500 block">Heure fin</label>
+                    <input id="oh-end" type="number" min="7" max="22" value="${cfg.endHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
+                  </div>
+                </div>
+                <input id="oh-note" value="${(cfg.note || '').replace(/"/g, '&quot;')}" placeholder="Consigne" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+                <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Enregistrer la plage d'ouverture</button>
+              </form>
+            ` : ''}
+          `}
         `;
       } else {
         const needsList = state.needsByShelter[s.id] || [];
