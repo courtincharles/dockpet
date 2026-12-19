@@ -20,6 +20,17 @@
         box-shadow: 0 24px 50px -18px rgba(15, 23, 42, 0.35);
       }
     }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #0d9488;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body class="bg-slate-200 text-slate-900 sm:min-h-screen sm:flex sm:items-center sm:justify-center">
@@ -81,12 +92,12 @@
 
   <script>
     // REMPLACE UNIQUEMENT SUPABASE_URL PAR TON PROJECT URL (Project Settings -> API)
-    const SUPABASE_URL = 'https://courtincharles.github.io/dockpet/';
+    const SUPABASE_URL = 'https://TON-PROJET.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_GIXgkZurD7Om46uQIdh67g_mlGJwLKu';
     const ADMIN_EMAIL = 'courtincharles@hotmail.fr';
 
     const hasSupabaseConfig =
-      !SUPABASE_URL.includes('https://courtincharles.github.io/dockpet/') && !SUPABASE_ANON_KEY.includes('sb_publishable_GIXgkZurD7Om46uQIdh67g_mlGJwLKu');
+      !SUPABASE_URL.includes('TON-PROJET') && !SUPABASE_ANON_KEY.includes('TA_CLE_PUBLIQUE');
     const sb = hasSupabaseConfig && window.supabase
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
@@ -97,8 +108,13 @@
         slug: 'perpignan',
         name: 'Refuge de Perpignan',
         city: 'Perpignan • 66',
+        postal: '66000',
+        distanceKm: 12,
+        travelMin: 18,
         accent: '#059669',
         badge: '🏛️',
+        bannerGradient: 'from-emerald-100 via-teal-50 to-amber-50',
+        bannerSvg: 'house',
         tagline: 'Adoptions locales, familles d’accueil & coups de pouce',
         visitRule: 'Visite sur rendez-vous après échange rapide.',
         animals: [
@@ -134,8 +150,13 @@
         slug: 'toulouse',
         name: 'Refuge de Toulouse',
         city: 'Toulouse • 31',
+        postal: '31000',
+        distanceKm: 205,
+        travelMin: 125,
         accent: '#2563eb',
         badge: '🐾',
+        bannerGradient: 'from-sky-100 via-blue-50 to-amber-50',
+        bannerSvg: 'garden',
         tagline: 'Parcours d’adoption accompagné en Occitanie',
         visitRule: 'Entretien téléphonique puis rencontre au refuge.',
         animals: [
@@ -163,8 +184,13 @@
         slug: 'montpellier',
         name: 'Refuge de Montpellier',
         city: 'Montpellier • 34',
+        postal: '34000',
+        distanceKm: 155,
+        travelMin: 95,
         accent: '#d97706',
         badge: '☀️',
+        bannerGradient: 'from-amber-100 via-orange-50 to-emerald-50',
+        bannerSvg: 'courtyard',
         tagline: 'Accueil temporaire et rencontres encadrées',
         visitRule: 'Présentation en extérieur selon compatibilité.',
         animals: [
@@ -184,6 +210,9 @@
       screen: 'auth', // auth | directory | shelter
       user: null, // { id, name, email, isGuest, roles: { perpignan: 'admin' } }
       search: '',
+      radiusKm: 250,
+      geoMode: 'radius', // radius | t30 | t45
+      geoExpanded: true,
       shelterId: null,
       tab: 'animals', // animals | needs | requests | admin
       filter: 'all', // all | Chien | Chat | need
@@ -308,39 +337,185 @@
         toast(`Demande ${status.toLowerCase()}`);
       }
     }
-function renderShelterCards() {
-  const container = document.getElementById('shelter-list');
-  if (!container) return;
-  const q = state.search.trim().toLowerCase();
-  const list = SHELTERS.filter(s => !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
 
-  container.innerHTML = list.map(s => {
-    const role = roleForShelter(s.id);
-    return `
-      <button onclick="openShelter('${s.id}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm active:scale-[0.99] transition">
-        <div class="px-4 py-3 flex items-center justify-between text-white" style="background:${s.accent}">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl">${s.badge}</span>
-            <div>
-              <p class="font-bold text-sm leading-tight">${s.name}</p>
-              <p class="text-[11px] text-white/85">${s.city}</p>
-            </div>
+    function getFilteredShelters() {
+      const q = state.search.trim().toLowerCase();
+      return SHELTERS.filter(s => {
+        const matchText =
+          !q ||
+          s.name.toLowerCase().includes(q) ||
+          s.city.toLowerCase().includes(q) ||
+          (s.postal && s.postal.includes(q));
+
+        let matchGeo = true;
+        if (state.geoMode === 't30') {
+          matchGeo = s.travelMin <= 30;
+        } else if (state.geoMode === 't45') {
+          matchGeo = s.travelMin <= 45;
+        } else {
+          matchGeo = s.distanceKm <= state.radiusKm;
+        }
+        return matchText && matchGeo;
+      });
+    }
+
+    function bannerArtwork(shelter) {
+      const dogs = shelter.animals.filter(a => a.species === 'Chien').length;
+      const cats = shelter.animals.filter(a => a.species === 'Chat').length;
+      const emojiPair = dogs && cats ? '🐕  🐈' : dogs ? '🐶  🐕' : '🐈  🐱';
+      return `
+        <div class="relative h-24 w-full bg-gradient-to-br ${shelter.bannerGradient} overflow-hidden flex items-end justify-between px-4 pb-2.5 border-b border-slate-100">
+          <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle at 80% 20%, ${shelter.accent} 0%, transparent 55%);"></div>
+          <div class="relative z-10 flex items-center gap-2">
+            <span class="w-10 h-10 rounded-xl bg-white/90 shadow-sm flex items-center justify-center text-xl">${shelter.badge}</span>
           </div>
-          <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full uppercase">${role}</span>
+          <span class="relative z-10 text-3xl tracking-tight select-none drop-shadow-sm">${emojiPair}</span>
         </div>
-        <div class="p-3.5 flex items-center justify-between gap-2">
-          <p class="text-xs text-slate-600">${s.tagline}</p>
-          <span class="text-xs font-semibold shrink-0" style="color:${s.accent}">Ouvrir →</span>
-        </div>
-      </button>
-    `;
-  }).join('');
-}
+      `;
+    }
 
-function filterShelters(value) {
-  state.search = value;
-  renderShelterCards();
-}
+    function updateGeoCircle() {
+      const circle = document.getElementById('mini-map-circle');
+      if (!circle) return;
+      const minR = 8;
+      const maxR = 28;
+      const ratio = Math.max(0, Math.min(1, (state.radiusKm - 10) / (250 - 10)));
+      const r = minR + ratio * (maxR - minR);
+      circle.setAttribute('r', r.toFixed(1));
+    }
+
+    function renderShelterCards() {
+      const container = document.getElementById('shelter-list');
+      const ctaCount = document.getElementById('geo-cta-count');
+      if (!container) return;
+
+      const list = getFilteredShelters();
+      if (ctaCount) {
+        ctaCount.textContent = `Voir les refuges (${list.length} ${list.length > 1 ? 'disponibles' : 'disponible'})`;
+      }
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-2">
+            <p class="text-sm font-semibold text-slate-800">Aucun refuge dans ce périmètre</p>
+            <p class="text-xs text-slate-500">Élargissez le rayon ou effacez la recherche.</p>
+            <button onclick="resetGeoFilters()" class="mt-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Tout afficher</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(s => {
+        const dogs = s.animals.filter(a => a.species === 'Chien').length;
+        const cats = s.animals.filter(a => a.species === 'Chat').length;
+        const urgentCount = s.animals.filter(a => a.need).length;
+        const counts = [];
+        if (dogs) counts.push(`🐶 ${dogs} ${dogs > 1 ? 'chiens' : 'chien'}`);
+        if (cats) counts.push(`🐱 ${cats} ${cats > 1 ? 'chats' : 'chat'}`);
+
+        return `
+          <button onclick="openShelter('${s.id}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md active:scale-[0.99] transition">
+            ${bannerArtwork(s)}
+            <div class="p-3.5 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-bold text-sm text-slate-900 leading-tight">${s.name}</p>
+                  <p class="text-[11px] text-slate-500 mt-0.5">${s.city}</p>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">${s.distanceKm} km</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                  ${counts.join(' • ')}
+                </span>
+                ${urgentCount ? `<span class="text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">⚡ ${urgentCount} ${urgentCount > 1 ? 'besoins urgents' : 'besoin urgent'}</span>` : ''}
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <p class="text-xs text-slate-600 line-clamp-1">${s.tagline}</p>
+                <span class="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg shrink-0">Voir le refuge →</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function filterShelters(value) {
+      state.search = value;
+      const clearBtn = document.getElementById('search-clear-btn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !value);
+      renderShelterCards();
+    }
+
+    function clearSearchInput() {
+      state.search = '';
+      const input = document.getElementById('shelter-search');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      const clearBtn = document.getElementById('search-clear-btn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderShelterCards();
+    }
+
+    function updateRadius(val) {
+      state.radiusKm = parseInt(val, 10) || 10;
+      state.geoMode = 'radius';
+      const label = document.getElementById('radius-label');
+      if (label) label.textContent = `Rayon de recherche : ${state.radiusKm} km`;
+      updateGeoModeButtons();
+      updateGeoCircle();
+      renderShelterCards();
+    }
+
+    function setGeoMode(mode) {
+      state.geoMode = mode;
+      const label = document.getElementById('radius-label');
+      if (label) {
+        if (mode === 't30') label.textContent = 'Trajet : moins de 30 min';
+        else if (mode === 't45') label.textContent = 'Trajet : moins de 45 min';
+        else label.textContent = `Rayon de recherche : ${state.radiusKm} km`;
+      }
+      updateGeoModeButtons();
+      renderShelterCards();
+    }
+
+    function updateGeoModeButtons() {
+      ['t30', 't45', 'radius'].forEach(m => {
+        const btn = document.getElementById(`geo-btn-${m}`);
+        if (!btn) return;
+        const active = state.geoMode === m;
+        btn.className = active
+          ? 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-600 text-white border border-teal-600 transition'
+          : 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-50 text-slate-700 border border-slate-200 transition';
+      });
+    }
+
+    function resetGeoFilters() {
+      state.search = '';
+      state.radiusKm = 250;
+      state.geoMode = 'radius';
+      const input = document.getElementById('shelter-search');
+      if (input) input.value = '';
+      const slider = document.getElementById('radius-slider');
+      if (slider) slider.value = 250;
+      const label = document.getElementById('radius-label');
+      if (label) label.textContent = 'Rayon de recherche : 250 km';
+      const clearBtn = document.getElementById('search-clear-btn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      updateGeoModeButtons();
+      updateGeoCircle();
+      renderShelterCards();
+    }
+
+    function scrollToResults() {
+      const list = document.getElementById('shelter-list');
+      if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function render() {
       const headerBadge = document.getElementById('header-badge');
       const headerTitle = document.getElementById('header-title');
@@ -367,6 +542,7 @@ function filterShelters(value) {
             <input id="login-email" type="email" required placeholder="E-mail" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
             <input id="login-password" type="password" placeholder="Mot de passe (requis avec Supabase)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
             <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm">Se connecter</button>
+            <button type="button" onclick="continueGuest()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-medium text-xs">Continuer en invité</button>
           </form>
         `;
         return;
@@ -374,41 +550,93 @@ function filterShelters(value) {
 
       if (state.screen === 'directory') {
         nav.classList.add('hidden');
-        headerBadge.style.backgroundColor = '#0f172a';
-        headerBadge.textContent = '🗺️';
+        headerBadge.style.backgroundColor = '#0d9488';
+        headerBadge.textContent = '🐾';
         headerTitle.textContent = 'Refuges partenaires';
-        headerSub.textContent = `${state.user?.email || 'Invité'} • Choisissez un refuge`;
+        headerSub.textContent = state.user?.email || 'Invité';
         headerActions.innerHTML = `<button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>`;
 
-        const q = state.search.trim().toLowerCase();
-        const list = SHELTERS.filter(s => !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
-
         main.innerHTML = `
-          <input id="shelter-search" value="${state.search}" oninput="filterShelters(this.value)" type="search" placeholder="Rechercher (Perpignan, Toulouse...)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
-          <div id="shelter-list" class="space-y-3">
-            ${list.map(s => {
-              const role = roleForShelter(s.id);
-              return `
-                <button onclick="openShelter('${s.id}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm active:scale-[0.99] transition">
-                  <div class="px-4 py-3 flex items-center justify-between text-white" style="background:${s.accent}">
-                    <div class="flex items-center gap-2.5">
-                      <span class="text-2xl">${s.badge}</span>
-                      <div>
-                        <p class="font-bold text-sm leading-tight">${s.name}</p>
-                        <p class="text-[11px] text-white/85">${s.city}</p>
-                      </div>
-                    </div>
-                    <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full uppercase">${role}</span>
-                  </div>
-                  <div class="p-3.5 flex items-center justify-between gap-2">
-                    <p class="text-xs text-slate-600">${s.tagline}</p>
-                    <span class="text-xs font-semibold shrink-0" style="color:${s.accent}">Ouvrir →</span>
-                  </div>
-                </button>
-              `;
-            }).join('')}
-          </div>
+          <!-- BLOC RECHERCHE PAR PÉRIMÈTRE FAÇON SELOGER -->
+          <section class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
+            <!-- Champ de recherche (ne se détruit jamais pendant la frappe) -->
+            <div class="relative flex items-center">
+              <span class="absolute left-3 text-slate-400 text-sm pointer-events-none">📍</span>
+              <input
+                id="shelter-search"
+                value="${state.search.replace(/"/g, '&quot;')}"
+                oninput="filterShelters(this.value)"
+                type="search"
+                autocomplete="off"
+                placeholder="Perpignan, 66000, Toulouse..."
+                class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-teal-500 focus:outline-none rounded-xl pl-9 pr-8 py-2 text-sm text-slate-900"
+              />
+              <button
+                id="search-clear-btn"
+                type="button"
+                onclick="clearSearchInput()"
+                class="${state.search ? '' : 'hidden'} absolute right-2.5 text-slate-400 hover:text-slate-600 text-base leading-none"
+                aria-label="Effacer"
+              >&times;</button>
+            </div>
+
+            <!-- Slider + mini-carte -->
+            <div class="flex items-center gap-3">
+              <div class="flex-1 space-y-1.5">
+                <p id="radius-label" class="text-[11px] font-semibold text-slate-700">
+                  ${state.geoMode === 't30' ? 'Trajet : moins de 30 min' : state.geoMode === 't45' ? 'Trajet : moins de 45 min' : `Rayon de recherche : ${state.radiusKm} km`}
+                </p>
+                <input
+                  id="radius-slider"
+                  type="range"
+                  min="10"
+                  max="250"
+                  step="5"
+                  value="${state.radiusKm}"
+                  oninput="updateRadius(this.value)"
+                  class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600"
+                />
+                <div class="flex justify-between text-[10px] text-slate-400">
+                  <span>10 km</span>
+                  <span>250 km</span>
+                </div>
+              </div>
+
+              <!-- Mini-carte SVG stylisée -->
+              <div class="w-[78px] h-[64px] rounded-xl border border-teal-200 bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-100 relative overflow-hidden shrink-0">
+                <svg viewBox="0 0 80 64" class="w-full h-full">
+                  <path d="M0 16 L80 22 M0 42 L80 34 M28 0 L22 64 M56 0 L62 64" stroke="#ffffff" stroke-width="1.5" opacity="0.8" />
+                  <circle id="mini-map-circle" cx="40" cy="32" r="22" fill="#14b8a6" fill-opacity="0.22" stroke="#0d9488" stroke-width="1.5" />
+                  <circle cx="40" cy="32" r="3" fill="#0f766e" stroke="#ffffff" stroke-width="1.5" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Puces temps de trajet / périmètre -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="geo-btn-t30" type="button" onclick="setGeoMode('t30')">⏱️ Moins de 30 min</button>
+              <button id="geo-btn-t45" type="button" onclick="setGeoMode('t45')">🚗 45 min</button>
+              <button id="geo-btn-radius" type="button" onclick="setGeoMode('radius')">📍 Périmètre</button>
+            </div>
+
+            <!-- Bouton d'action avec compteur dynamique -->
+            <button
+              type="button"
+              onclick="scrollToResults()"
+              class="w-full py-2.5 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-between transition"
+            >
+              <span id="geo-cta-count">Voir les refuges</span>
+              <span>→</span>
+            </button>
+          </section>
+
+          <!-- LISTE DES CARTES VITRINE COMPACTES -->
+          <div id="shelter-list" class="space-y-3"></div>
         `;
+
+        updateGeoModeButtons();
+        updateGeoCircle();
+        renderShelterCards();
         return;
       }
 
@@ -420,7 +648,7 @@ function filterShelters(value) {
       headerBadge.style.backgroundColor = s.accent;
       headerBadge.textContent = s.badge;
       headerTitle.textContent = s.name;
-      headerSub.textContent = `${s.city} • ${role.toUpperCase()}`;
+      headerSub.textContent = adminHere ? `${s.city} • Admin` : s.city;
       headerActions.innerHTML = `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>`;
 
       const tabs = [
