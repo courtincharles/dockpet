@@ -121,7 +121,7 @@
         <div class="border border-slate-200 rounded-2xl p-3 bg-emerald-50/50 space-y-2">
           <div class="flex items-center justify-between">
             <p class="text-[11px] font-bold text-slate-800">Quand pensez-vous passer ? (indicatif)</p>
-            <span id="visit-open-window-label" class="text-[10px] font-semibold text-teal-800 bg-teal-100 px-2 py-0.5 rounded-full">Lun-Sam • 12h-16h</span>
+            <span id="visit-open-window-label" class="text-[10px] font-semibold text-teal-800 bg-teal-100 px-2 py-0.5 rounded-full">Horaires à définir</span>
           </div>
           <p class="text-[10px] text-slate-500">Cochez 1 ou plusieurs jours et heures d'ouverture. Pas de refus d'horaire : le refuge s'en sert pour estimer l'affluence.</p>
           <div id="visit-days-grid" class="flex flex-wrap gap-1.5"></div>
@@ -236,41 +236,40 @@
         })
       : null;
 
-    const SHELTERS = [
+    const DEFAULT_SHELTERS = [
       {
         id: 'perpignan', slug: 'perpignan', name: 'Refuge de Perpignan', city: 'Perpignan • 66', postal: '66000',
+        address: 'Avenue de la Côte Vermeille, 66000 Perpignan', phone: '04 68 00 00 00', email: 'contact@refuge-perpignan.fr',
+        website: 'https://www.refuge-perpignan.fr', description: 'Refuge local engagé dans le sauvetage, les familles d’accueil et l’adoption responsable dans les Pyrénées-Orientales.',
         lat: 42.6887, lng: 2.8948, distanceKm: 12, travelMin: 18, accent: '#059669', badge: '🏛️',
         bannerGradient: 'from-emerald-100 via-teal-50 to-amber-50',
         tagline: 'Adoptions locales, familles d’accueil & coups de pouce',
         visitRule: 'Visite sur rendez-vous après échange rapide.',
-        animals: [
-          { id: 'p1', name: 'Léo', species: 'Chien', age: '2 ans', emoji: '🐕', desc: 'Chien très doux en maison, adore les balades matinales et les siestes au soleil.', tags: ['Appartement OK', 'Calme', 'Ok congénères'], need: '1 sac de croquettes sensibilité digestive', inFoster: true, photo: null, note: 'Nuit calme, bon rappel en laisse.' },
-          { id: 'p2', name: 'Moka', species: 'Chat', age: '4 ans', emoji: '🐈', desc: 'Chat posé qui apprécie la tranquillité et les séances de jeu le soir.', tags: ['Intérieur', 'Indépendant', 'Adultes'], need: null, inFoster: false, photo: null, note: 'RAS, bon appétit.' },
-          { id: 'p3', name: 'Nala', species: 'Chien', age: '6 mois', emoji: '🐶', desc: 'Chiot pleine de vie, curieuse et joueuse, en cours de sociabilisation.', tags: ['Jardin souhaité', 'Énergique'], need: '2 couvertures polaires', inFoster: true, photo: null, note: 'Rappel vaccin prévu mardi.' }
-        ]
+        animals: []
       },
       {
         id: 'toulouse', slug: 'toulouse', name: 'Refuge de Toulouse', city: 'Toulouse • 31', postal: '31000',
+        address: 'Route d’Albi, 31000 Toulouse', phone: '05 61 00 00 00', email: 'contact@refuge-toulouse.fr',
+        website: 'https://www.refuge-toulouse.fr', description: 'Structure d’accueil et d’accompagnement à l’adoption en Haute-Garonne.',
         lat: 43.6047, lng: 1.4442, distanceKm: 205, travelMin: 125, accent: '#2563eb', badge: '🐾',
         bannerGradient: 'from-sky-100 via-blue-50 to-amber-50',
         tagline: 'Parcours d’adoption accompagné en Occitanie',
         visitRule: 'Entretien téléphonique puis rencontre au refuge.',
-        animals: [
-          { id: 't1', name: 'Rio', species: 'Chien', age: '3 ans', emoji: '🦮', desc: 'Compagnon loyal, à l’aise en voiture et proche de son humain.', tags: ['Maison', 'Rando'], need: 'Harnais taille M', inFoster: false, photo: null, note: 'RAS.' },
-          { id: 't2', name: 'Plume', species: 'Chat', age: '1 an', emoji: '🐱', desc: 'Jeune chatte vive qui adore les arbres à chats et les plumes.', tags: ['Appartement OK', 'Joueur'], need: null, inFoster: false, photo: null, note: 'RAS.' }
-        ]
+        animals: []
       },
       {
         id: 'montpellier', slug: 'montpellier', name: 'Refuge de Montpellier', city: 'Montpellier • 34', postal: '34000',
+        address: 'Chemin des Refuges, 34000 Montpellier', phone: '04 67 00 00 00', email: 'contact@refuge-montpellier.fr',
+        website: 'https://www.refuge-montpellier.fr', description: 'Accueil temporaire, réhabilitation et rencontres encadrées dans l’Hérault.',
         lat: 43.6108, lng: 3.8767, distanceKm: 155, travelMin: 95, accent: '#d97706', badge: '☀️',
         bannerGradient: 'from-amber-100 via-orange-50 to-emerald-50',
         tagline: 'Accueil temporaire et rencontres encadrées',
         visitRule: 'Présentation en extérieur selon compatibilité.',
-        animals: [
-          { id: 'm1', name: 'Sable', species: 'Chat', age: '5 ans', emoji: '🐈‍⬛', desc: 'Câlin discret, parfait pour un foyer calme sans autres chats.', tags: ['Calme', 'Chat unique'], need: 'Fontaine à eau', inFoster: false, photo: null, note: 'RAS.' }
-        ]
+        animals: []
       }
     ];
+
+    const SHELTERS = DEFAULT_SHELTERS.map(s => ({ ...s, animals: [] }));
 
     const state = {
       screen: 'auth',
@@ -287,51 +286,19 @@
       filter: 'all',
       publishOpen: false,
       trashOpen: false,
+      infoOpen: false,
       trashByShelter: { perpignan: [], toulouse: [], montpellier: [] },
-      needsByShelter: {
-        perpignan: [
-          { id: 'n_p1', title: 'Sacs de croquettes sensibilité digestive', category: 'Alimentation', qty: '2 sacs', urgent: true, note: 'Pour le stock général du refuge', done: false },
-          { id: 'n_p2', title: 'Couvertures polaires propres', category: 'Confort', qty: '4 unités', urgent: false, note: 'Pour les box d’hiver', done: false }
-        ],
-        toulouse: [
-          { id: 'n_t1', title: 'Harnais taille M', category: 'Équipement', qty: '2 unités', urgent: true, note: 'Pour les balades quotidiennes', done: false }
-        ],
-        montpellier: [
-          { id: 'n_m1', title: 'Fontaine à eau', category: 'Équipement', qty: '1 unité', urgent: false, note: 'Pour la chatterie', done: false }
-        ]
-      },
-      openingHoursByShelter: {
-        perpignan: { days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 12, endHour: 16, note: 'Accueil libre sur la plage horaire' },
-        toulouse: { days: ['Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 13, endHour: 17, note: 'Rencontres accompagnées' },
-        montpellier: { days: ['Lun', 'Mer', 'Sam'], startHour: 10, endHour: 15, note: 'Accueil chatterie & chiens' }
-      },
+      needsByShelter: { perpignan: [], toulouse: [], montpellier: [] },
+      openingHoursByShelter: {},
       planningZoom: 'week',
       planningRangeStart: '2026-12-21',
       planningRangeEnd: '2026-12-27',
       householdProfiles: {},
       pendingDeleteRequests: [],
-      requests: [
-        {
-          id: 1, shelterId: 'perpignan', animalId: 'p1', animalName: 'Léo',
-          requester: 'Julie', requesterEmail: 'user@test.fr', slot: 'Lun, Mar • 12h, 13h',
-          days: ['Lun', 'Mar'], hours: ['12h', '13h'],
-          household: { housing: 'Maison', outdoor: 'Jardin clôturé', children: false, hasDog: true, hasCat: false, note: 'Télétravail 3j/sem' },
-          criteriaStatus: 'En attente',
-          alternativeAnimalId: null, alternativeAnimalName: null, blockReason: '',
-          status: 'En attente',
-          pendingChange: null,
-          history: ['Demande créée (Lun, Mar • 12h, 13h)']
-        }
-      ],
-      alerts: [
-        { id: 'a1', audience: 'user', shelterId: 'perpignan', text: 'Votre demande pour Léo est en attente de validation.', read: false },
-        { id: 'a2', audience: 'staff', shelterId: 'perpignan', text: '1 nouvelle demande de visite pour Léo.', read: false }
-      ],
+      requests: [],
+      alerts: [],
       roleAssignments: [
-        { email: 'courtincharles@hotmail.fr', role: 'super_admin', shelterId: null },
-        { email: 'admin.perpignan@dockpet.fr', role: 'shelter_admin', shelterId: 'perpignan' },
-        { email: 'benevole.perpignan@dockpet.fr', role: 'volunteer', shelterId: 'perpignan' },
-        { email: 'adoptant@dockpet.fr', role: 'user', shelterId: null }
+        { email: ADMIN_EMAIL, role: 'super_admin', shelterId: null }
       ],
       needsDone: {},
       draftPhotoDataUrl: null,
@@ -341,37 +308,28 @@
       cropState: { src: '', scale: 1.15, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 }
     };
 
-    const STORAGE_KEY_SHARED_DATA = 'dockpet_shared_data_v1';
+    const STORAGE_KEY_SHARED_DATA = 'dockpet_shared_data_v3';
+
+    function ensureShelterBuckets(id) {
+      if (!state.trashByShelter[id]) state.trashByShelter[id] = [];
+      if (!state.needsByShelter[id]) state.needsByShelter[id] = [];
+    }
 
     function saveSharedData() {
       try {
         const payload = {
-          sheltersAnimals: SHELTERS.map(sh => ({ id: sh.id, animals: sh.animals })),
+          shelters: SHELTERS.map(sh => ({ ...sh })),
           needsByShelter: state.needsByShelter,
           trashByShelter: state.trashByShelter,
           pendingDeleteRequests: state.pendingDeleteRequests,
           requests: state.requests,
           alerts: state.alerts,
           openingHoursByShelter: state.openingHoursByShelter,
-          householdProfiles: state.householdProfiles
+          householdProfiles: state.householdProfiles,
+          roleAssignments: state.roleAssignments
         };
         localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payload));
-      } catch (err) {
-        try {
-          const payloadNoPhoto = {
-            sheltersAnimals: SHELTERS.map(sh => ({
-              id: sh.id,
-              animals: sh.animals.map(a => ({ ...a, photo: null }))
-            })),
-            needsByShelter: state.needsByShelter,
-            trashByShelter: state.trashByShelter,
-            pendingDeleteRequests: state.pendingDeleteRequests,
-            requests: state.requests,
-            alerts: state.alerts
-          };
-          localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payloadNoPhoto));
-        } catch (_) {}
-      }
+      } catch (_) {}
     }
 
     function loadSharedData() {
@@ -379,50 +337,325 @@
         const raw = localStorage.getItem(STORAGE_KEY_SHARED_DATA);
         if (!raw) return;
         const data = JSON.parse(raw);
-        if (Array.isArray(data.sheltersAnimals)) {
-          data.sheltersAnimals.forEach(saved => {
-            const target = SHELTERS.find(sh => sh.id === saved.id);
-            if (target && Array.isArray(saved.animals)) {
-              target.animals = saved.animals;
-            }
+        if (Array.isArray(data.shelters) && data.shelters.length) {
+          SHELTERS.length = 0;
+          data.shelters.forEach(saved => {
+            SHELTERS.push({ ...saved, animals: Array.isArray(saved.animals) ? saved.animals : [] });
+            ensureShelterBuckets(saved.id);
           });
         }
-        if (data.needsByShelter && typeof data.needsByShelter === 'object') {
-          state.needsByShelter = { ...state.needsByShelter, ...data.needsByShelter };
-        }
-        if (data.trashByShelter && typeof data.trashByShelter === 'object') {
-          state.trashByShelter = { ...state.trashByShelter, ...data.trashByShelter };
-        }
-        if (Array.isArray(data.pendingDeleteRequests)) {
-          state.pendingDeleteRequests = data.pendingDeleteRequests;
-        }
-        if (Array.isArray(data.requests)) {
-          state.requests = data.requests;
-        }
-        if (Array.isArray(data.alerts)) {
-          state.alerts = data.alerts;
-        }
-        if (data.openingHoursByShelter && typeof data.openingHoursByShelter === 'object') {
-          state.openingHoursByShelter = { ...state.openingHoursByShelter, ...data.openingHoursByShelter };
-        }
-        if (data.householdProfiles && typeof data.householdProfiles === 'object') {
-          state.householdProfiles = { ...state.householdProfiles, ...data.householdProfiles };
-        }
+        if (data.needsByShelter) state.needsByShelter = { ...state.needsByShelter, ...data.needsByShelter };
+        if (data.trashByShelter) state.trashByShelter = { ...state.trashByShelter, ...data.trashByShelter };
+        if (Array.isArray(data.pendingDeleteRequests)) state.pendingDeleteRequests = data.pendingDeleteRequests;
+        if (Array.isArray(data.requests)) state.requests = data.requests;
+        if (Array.isArray(data.alerts)) state.alerts = data.alerts;
+        if (data.openingHoursByShelter) state.openingHoursByShelter = { ...data.openingHoursByShelter };
+        if (data.householdProfiles) state.householdProfiles = { ...data.householdProfiles };
+        if (Array.isArray(data.roleAssignments) && data.roleAssignments.length) state.roleAssignments = data.roleAssignments;
       } catch (_) {}
     }
 
-    function resetSharedDemoData() {
+    function resetLocalCache() {
       try { localStorage.removeItem(STORAGE_KEY_SHARED_DATA); } catch (_) {}
       location.reload();
+    }
+
+    /* --- SYNC SUPABASE + REALTIME --- */
+    function animalToRow(shelterId, a, index, trashed = false) {
+      return {
+        id: String(a.id),
+        shelter_id: shelterId,
+        name: a.name,
+        species: a.species,
+        age: a.age || '1 an',
+        emoji: a.emoji || '🐾',
+        description: a.desc || '',
+        tags: a.tags || [],
+        ok_cat: hasOkCat(a),
+        ok_dog: hasOkDog(a),
+        in_foster: Boolean(a.inFoster),
+        photo: a.photo || null,
+        note: a.note || '',
+        sort_order: index,
+        trashed: Boolean(trashed),
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    function rowToAnimal(row) {
+      return {
+        id: row.id,
+        name: row.name,
+        species: row.species,
+        age: row.age,
+        emoji: row.emoji,
+        desc: row.description,
+        tags: Array.isArray(row.tags) ? row.tags : [],
+        okCat: Boolean(row.ok_cat),
+        okDog: Boolean(row.ok_dog),
+        inFoster: Boolean(row.in_foster),
+        photo: row.photo || null,
+        note: row.note || '',
+        deletedAt: row.updated_at ? new Date(row.updated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''
+      };
+    }
+
+    function requestToRow(r) {
+      return {
+        id: Number(r.id),
+        shelter_id: r.shelterId,
+        animal_id: String(r.animalId),
+        animal_name: r.animalName,
+        requester: r.requester,
+        contact: r.contact || '',
+        requester_email: (r.requesterEmail || '').toLowerCase(),
+        household: r.household || {},
+        days: r.days || [],
+        hours: r.hours || [],
+        slot: r.slot || '',
+        criteria_status: r.criteriaStatus || 'En attente',
+        alternative_animal_id: r.alternativeAnimalId || null,
+        alternative_animal_name: r.alternativeAnimalName || null,
+        block_reason: r.blockReason || '',
+        status: r.status || 'En attente',
+        pending_change: r.pendingChange || null,
+        history: r.history || []
+      };
+    }
+
+    function rowToRequest(row) {
+      return {
+        id: Number(row.id),
+        shelterId: row.shelter_id,
+        animalId: row.animal_id,
+        animalName: row.animal_name,
+        requester: row.requester,
+        contact: row.contact || '',
+        requesterEmail: row.requester_email || '',
+        household: row.household || {},
+        days: Array.isArray(row.days) ? row.days : [],
+        hours: Array.isArray(row.hours) ? row.hours : [],
+        slot: row.slot || '',
+        criteriaStatus: row.criteria_status || 'En attente',
+        alternativeAnimalId: row.alternative_animal_id || null,
+        alternativeAnimalName: row.alternative_animal_name || null,
+        blockReason: row.block_reason || '',
+        status: row.status || 'En attente',
+        pendingChange: row.pending_change || null,
+        history: Array.isArray(row.history) ? row.history : []
+      };
+    }
+
+    async function syncShelterAnimals(shelterId, extraTrashedAnimal = null) {
+      const s = SHELTERS.find(x => x.id === shelterId);
+      if (!s || !sb) return;
+      const rows = s.animals.map((a, idx) => animalToRow(shelterId, a, idx, false));
+      if (rows.length) {
+        const { error } = await sb.from('animals').upsert(rows, { onConflict: 'id' });
+        if (error) console.error('Sync animals:', error);
+      }
+      if (extraTrashedAnimal) {
+        const { error } = await sb.from('animals').upsert([animalToRow(shelterId, extraTrashedAnimal, 0, true)], { onConflict: 'id' });
+        if (error) console.error('Sync trashed animal:', error);
+      }
+      const trash = (state.trashByShelter[shelterId] || []).slice(0, 5).map((t, idx) => animalToRow(shelterId, t, idx, true));
+      if (trash.length) {
+        const { error } = await sb.from('animals').upsert(trash, { onConflict: 'id' });
+        if (error) console.error('Sync trash:', error);
+      }
+    }
+
+    async function syncRequestRow(req) {
+      if (!sb || !req) return;
+      const { error } = await sb.from('visit_requests').upsert(requestToRow(req), { onConflict: 'id' });
+      if (error) console.error('Sync request:', error);
+    }
+
+    async function deleteRequestRow(reqId) {
+      if (!sb) return;
+      const { error } = await sb.from('visit_requests').delete().eq('id', Number(reqId));
+      if (error) console.error('Delete request:', error);
+    }
+
+    async function syncShelterNeeds(shelterId) {
+      if (!sb) return;
+      const list = state.needsByShelter[shelterId] || [];
+      if (!list.length) return;
+      const rows = list.map(n => ({
+        id: n.id,
+        shelter_id: shelterId,
+        title: n.title,
+        category: n.category || 'Autre',
+        qty: n.qty || '1',
+        urgent: Boolean(n.urgent),
+        note: n.note || '',
+        done: Boolean(n.done)
+      }));
+      const { error } = await sb.from('shelter_needs').upsert(rows, { onConflict: 'id' });
+      if (error) console.error('Sync needs:', error);
+    }
+
+    async function deleteShelterNeedRow(needId) {
+      if (!sb) return;
+      const { error } = await sb.from('shelter_needs').delete().eq('id', needId);
+      if (error) console.error('Delete need:', error);
+    }
+
+    async function syncOpeningHoursRow(shelterId) {
+      if (!sb) return;
+      const cfg = getShelterHoursConfig(shelterId);
+      if (!cfg) return;
+      const { error } = await sb.from('shelter_settings').upsert({
+        shelter_id: shelterId,
+        opening_hours: cfg,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'shelter_id' });
+      if (error) console.error('Sync settings:', error);
+    }
+
+    async function syncShelterMetaRow(shelter) {
+      if (!sb || !shelter) return;
+      try {
+        const meta = { ...shelter };
+        delete meta.animals;
+        await sb.from('shelter_settings').upsert({
+          shelter_id: 'meta__' + shelter.id,
+          opening_hours: meta,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'shelter_id' });
+      } catch (_) {}
+    }
+
+    async function pullRemoteState() {
+      if (!sb) return;
+      const [animalsRes, reqRes, needsRes, settingsRes] = await Promise.all([
+        sb.from('animals').select('*').order('sort_order', { ascending: true }),
+        sb.from('visit_requests').select('*').order('created_at', { ascending: false }),
+        sb.from('shelter_needs').select('*').order('created_at', { ascending: false }),
+        sb.from('shelter_settings').select('*')
+      ]);
+
+      if (!settingsRes.error && Array.isArray(settingsRes.data)) {
+        const nextHours = {};
+        for (const row of settingsRes.data) {
+          if (row.shelter_id && row.shelter_id.startsWith('meta__') && row.opening_hours?.id) {
+            const meta = row.opening_hours;
+            const existing = SHELTERS.find(sh => sh.id === meta.id);
+            if (existing) {
+              Object.assign(existing, meta, { animals: existing.animals || [] });
+            } else {
+              SHELTERS.push({ ...meta, animals: [] });
+              ensureShelterBuckets(meta.id);
+            }
+          } else if (row.opening_hours && Object.keys(row.opening_hours).length) {
+            nextHours[row.shelter_id] = row.opening_hours;
+          }
+        }
+        state.openingHoursByShelter = nextHours;
+      }
+
+      const groupedActive = {};
+      const groupedTrash = {};
+      if (!animalsRes.error && Array.isArray(animalsRes.data)) {
+        for (const row of animalsRes.data) {
+          if (row.trashed) {
+            groupedTrash[row.shelter_id] = groupedTrash[row.shelter_id] || [];
+            groupedTrash[row.shelter_id].push(rowToAnimal(row));
+          } else {
+            groupedActive[row.shelter_id] = groupedActive[row.shelter_id] || [];
+            groupedActive[row.shelter_id].push(rowToAnimal(row));
+          }
+        }
+        SHELTERS.forEach(sh => {
+          sh.animals = groupedActive[sh.id] || [];
+          state.trashByShelter[sh.id] = (groupedTrash[sh.id] || []).slice(0, 5);
+        });
+      }
+
+      if (!reqRes.error && Array.isArray(reqRes.data)) {
+        state.requests = reqRes.data.map(rowToRequest);
+      }
+
+      const groupedNeeds = {};
+      SHELTERS.forEach(sh => { groupedNeeds[sh.id] = []; });
+      if (!needsRes.error && Array.isArray(needsRes.data)) {
+        for (const row of needsRes.data) {
+          groupedNeeds[row.shelter_id] = groupedNeeds[row.shelter_id] || [];
+          groupedNeeds[row.shelter_id].push({
+            id: row.id,
+            title: row.title,
+            category: row.category,
+            qty: row.qty,
+            urgent: Boolean(row.urgent),
+            note: row.note || '',
+            done: Boolean(row.done)
+          });
+        }
+        state.needsByShelter = groupedNeeds;
+      }
+
+      saveSharedData();
+    }
+
+    function subscribeRealtime() {
+      if (!sb || window._dockpetRtSubscribed) return;
+      window._dockpetRtSubscribed = true;
+      sb.channel('dockpet-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'animals' }, async () => {
+          await pullRemoteState();
+          render();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_requests' }, async () => {
+          await pullRemoteState();
+          render();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_needs' }, async () => {
+          await pullRemoteState();
+          render();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_settings' }, async () => {
+          await pullRemoteState();
+          render();
+        })
+        .subscribe();
+    }
+
+    function getUserBookedAnimalIds(shelterId) {
+      const email = (state.user?.email || '').toLowerCase();
+      const name = (state.user?.name || '').toLowerCase();
+      return new Set(
+        state.requests
+          .filter(r =>
+            r.shelterId === shelterId &&
+            r.status !== 'Clôturé' &&
+            ((email && (r.requesterEmail || '').toLowerCase() === email) ||
+             (name && (r.requester || '').toLowerCase() === name))
+          )
+          .map(r => String(r.animalId))
+      );
     }
 
     const currentShelter = () => SHELTERS.find(s => s.id === state.shelterId);
     const getUserRole = () => state.user?.role || 'user';
     const isSuperAdmin = () => getUserRole() === 'super_admin';
+    const isRestrictedStaff = () => {
+      const r = getUserRole();
+      return r === 'shelter_admin' || r === 'volunteer';
+    };
     const isShelterAdmin = (shelterId = state.shelterId) => isSuperAdmin() || (getUserRole() === 'shelter_admin' && state.user?.shelterId === shelterId);
     const isVolunteer = (shelterId = state.shelterId) => getUserRole() === 'volunteer' && state.user?.shelterId === shelterId;
     const canManageShelter = (shelterId = state.shelterId) => isSuperAdmin() || isShelterAdmin(shelterId) || isVolunteer(shelterId);
     const canDeleteDirectly = (shelterId = state.shelterId) => isSuperAdmin() || isShelterAdmin(shelterId);
+
+    function enforceStaffScope() {
+      if (!state.user || !isRestrictedStaff()) return;
+      const assignedId = state.user.shelterId || SHELTERS[0]?.id || 'perpignan';
+      const exists = SHELTERS.some(sh => sh.id === assignedId);
+      const targetId = exists ? assignedId : (SHELTERS[0]?.id || 'perpignan');
+      state.user.shelterId = targetId;
+      state.shelterId = targetId;
+      if (state.screen !== 'shelter') state.screen = 'shelter';
+    }
 
     function pushAlert(audience, shelterId, text) {
       state.alerts.unshift({ id: 'al_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), audience, shelterId, text, read: false });
@@ -438,8 +671,20 @@
       window._t = setTimeout(() => el.classList.add('hidden'), 2400);
     }
     function goAuth() { state.screen = 'auth'; render(); }
-    function goDirectory() { state.screen = 'directory'; state.shelterId = null; render(); }
-    function openShelter(id) {
+    function goDirectory() {
+      if (isRestrictedStaff()) {
+        toast('Accès limité à votre refuge attribué');
+        return openShelter(state.user?.shelterId || SHELTERS[0]?.id || 'perpignan');
+      }
+      state.screen = 'directory';
+      state.shelterId = null;
+      render();
+    }
+    async function openShelter(id) {
+      if (isRestrictedStaff() && state.user?.shelterId && id !== state.user.shelterId) {
+        toast('Vous ne pouvez accéder qu’à votre refuge');
+        id = state.user.shelterId;
+      }
       const target = SHELTERS.find(sh => sh.id === id) || SHELTERS[0];
       state.shelterId = target.id;
       state.screen = 'shelter';
@@ -447,6 +692,8 @@
       state.filter = 'all';
       state.publishOpen = false;
       state.trashOpen = false;
+      state.infoOpen = false;
+      await pullRemoteState();
       render();
     }
 
@@ -455,15 +702,13 @@
       const found = state.roleAssignments.find(r => r.email.toLowerCase() === clean);
       if (found) return { role: found.role, shelterId: found.shelterId };
       if (clean === ADMIN_EMAIL) return { role: 'super_admin', shelterId: null };
-      if (clean.includes('admin')) return { role: 'shelter_admin', shelterId: 'perpignan' };
-      if (clean.includes('benevole') || clean.includes('fa')) return { role: 'volunteer', shelterId: 'perpignan' };
       return { role: 'user', shelterId: null };
     }
 
     function routeAfterLogin() {
       const role = getUserRole();
       if (role === 'shelter_admin' || role === 'volunteer') {
-        openShelter(state.user?.shelterId || 'perpignan');
+        openShelter(state.user?.shelterId || SHELTERS[0]?.id || 'perpignan');
       } else {
         goDirectory();
       }
@@ -476,6 +721,7 @@
       if (sb) {
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error) return toast(error.message || 'Connexion impossible');
+        await pullRemoteState();
         await hydrateUser(data.user, true);
         return toast('Connecté');
       }
@@ -483,7 +729,7 @@
       state.user = { id: 'local-' + email, name: email.split('@')[0] || 'Utilisateur', email, role: profile.role, shelterId: profile.shelterId };
       saveLocalSession(state.user);
       routeAfterLogin();
-      toast('Connecté (' + profile.role + ')');
+      toast('Connecté');
     }
 
     async function signupAccount(e) {
@@ -493,19 +739,14 @@
       if (sb) {
         const { data, error } = await sb.auth.signUp({ email, password });
         if (error) return toast(error.message || 'Inscription impossible');
-        if (!state.roleAssignments.find(r => r.email.toLowerCase() === email)) {
-          state.roleAssignments.push({ email, role: 'user', shelterId: null });
-        }
         if (data?.user && data?.session) {
+          await pullRemoteState();
           await hydrateUser(data.user, true);
           toast('Compte créé et connecté');
         } else {
           toast('Compte créé ! Vérifie tes e-mails.');
         }
         return;
-      }
-      if (!state.roleAssignments.find(r => r.email.toLowerCase() === email)) {
-        state.roleAssignments.push({ email, role: 'user', shelterId: null });
       }
       state.user = { id: 'local-' + email, name: email.split('@')[0] || 'Utilisateur', email, role: 'user', shelterId: null };
       saveLocalSession(state.user);
@@ -519,6 +760,84 @@
       state.user = null;
       goAuth();
       toast('Déconnecté');
+    }
+
+    /* --- CRÉATION DE REFUGE (SUPER-ADMIN) --- */
+    function slugifyShelterName(name) {
+      return (name || 'refuge')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || ('refuge-' + Date.now());
+    }
+
+    async function createShelterSpace(e) {
+      e.preventDefault();
+      if (!isSuperAdmin()) return toast('Réservé au Super-Admin');
+      const name = (document.getElementById('new-sh-name')?.value || '').trim();
+      const city = (document.getElementById('new-sh-city')?.value || '').trim();
+      const postal = (document.getElementById('new-sh-postal')?.value || '').trim();
+      const address = (document.getElementById('new-sh-address')?.value || '').trim();
+      const phone = (document.getElementById('new-sh-phone')?.value || '').trim();
+      const email = (document.getElementById('new-sh-email')?.value || '').trim();
+      const website = (document.getElementById('new-sh-website')?.value || '').trim();
+      const badge = (document.getElementById('new-sh-badge')?.value || '🐾').trim();
+      const accent = document.getElementById('new-sh-accent')?.value || '#0d9488';
+      const tagline = (document.getElementById('new-sh-tagline')?.value || '').trim();
+      const description = (document.getElementById('new-sh-desc')?.value || '').trim();
+      const visitRule = (document.getElementById('new-sh-rule')?.value || '').trim();
+      const lat = parseFloat(document.getElementById('new-sh-lat')?.value) || 43.2;
+      const lng = parseFloat(document.getElementById('new-sh-lng')?.value) || 2.5;
+      if (!name || !city) return toast('Nom et ville requis');
+
+      let baseId = slugifyShelterName(name);
+      let id = baseId;
+      let counter = 2;
+      while (SHELTERS.some(sh => sh.id === id)) { id = `${baseId}-${counter++}`; }
+
+      const newShelter = {
+        id,
+        slug: id,
+        name,
+        city: postal ? `${city} • ${postal.slice(0, 2)}` : city,
+        postal,
+        address,
+        phone,
+        email,
+        website,
+        description,
+        lat,
+        lng,
+        distanceKm: 15,
+        travelMin: 20,
+        accent,
+        badge: badge || '🐾',
+        bannerGradient: 'from-teal-100 via-emerald-50 to-sky-50',
+        tagline: tagline || 'Adoptions locales & accueil bienveillant',
+        visitRule: visitRule || 'Visite sur rendez-vous après échange rapide.',
+        animals: []
+      };
+
+      SHELTERS.push(newShelter);
+      ensureShelterBuckets(id);
+      saveSharedData();
+      await syncShelterMetaRow(newShelter);
+      e.target.reset();
+      render();
+      toast(`Refuge « ${name} » créé`);
+    }
+
+    async function deleteShelterSpace(shelterId) {
+      if (!isSuperAdmin()) return;
+      if (SHELTERS.length <= 1) return toast('Il faut garder au moins 1 refuge');
+      const target = SHELTERS.find(sh => sh.id === shelterId);
+      if (!target) return;
+      if (!confirm(`Supprimer l’espace « ${target.name} » ?`)) return;
+      const idx = SHELTERS.findIndex(sh => sh.id === shelterId);
+      if (idx !== -1) SHELTERS.splice(idx, 1);
+      saveSharedData();
+      render();
+      toast('Espace refuge supprimé');
     }
 
     /* --- PHOTO + RECADRAGE --- */
@@ -568,9 +887,7 @@
           : 'Aucune photo (optionnel)';
       }
       const cropBtn = document.getElementById('new-photo-recrop-btn');
-      if (cropBtn) {
-        cropBtn.classList.toggle('hidden', !state.draftPhotoDataUrl);
-      }
+      if (cropBtn) cropBtn.classList.toggle('hidden', !state.draftPhotoDataUrl);
     }
     function setCropZoom(val) {
       state.cropState.scale = parseFloat(val) || 1;
@@ -630,7 +947,7 @@
       document.addEventListener('pointerup', () => { state.cropState.dragging = false; });
     })();
 
-    /* --- ANNONCES + CORBEILLE (MAX 5) + CONFIRMATION BÉNÉVOLE --- */
+    /* --- ANNONCES + CORBEILLE + ORDRE PARTAGÉ --- */
     function normalizeCompatTags(tags = []) {
       return (tags || []).filter(t => !/^OK (Chat|Chien|Chats & Chiens)$/i.test(t.trim()));
     }
@@ -654,7 +971,7 @@
       return null;
     }
 
-    function addAnimalAnnouncement(e, shelterId) {
+    async function addAnimalAnnouncement(e, shelterId) {
       e.preventDefault();
       const s = SHELTERS.find(x => x.id === shelterId);
       if (!s || !canManageShelter(shelterId)) return;
@@ -665,7 +982,7 @@
       const okCat = Boolean(document.getElementById('new-animal-ok-cat')?.checked);
       const okDog = Boolean(document.getElementById('new-animal-ok-dog')?.checked);
       const tagsRaw = (document.getElementById('new-animal-tags')?.value || '').trim();
-      const rawTags = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : ['Nouveau'];
+      const rawTags = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
       const tags = buildAnimalTags(rawTags, okCat, okDog);
 
       s.animals.unshift({
@@ -679,8 +996,9 @@
       state.publishOpen = false;
       pushAlert('staff', shelterId, 'Nouvelle annonce publiée : ' + name);
       saveSharedData();
+      await syncShelterAnimals(shelterId);
       render();
-      toast('Annonce publiée');
+      toast('Annonce publiée en ligne');
     }
 
     function openAnimalEdit(shelterId, animalId) {
@@ -706,7 +1024,7 @@
     }
     function closeAnimalEdit() { document.getElementById('edit-animal-sheet').classList.add('hidden'); }
 
-    function saveAnimalEdit(e) {
+    async function saveAnimalEdit(e) {
       e.preventDefault();
       const shelterId = document.getElementById('edit-shelter-id').value;
       const animalId = document.getElementById('edit-animal-id').value;
@@ -725,7 +1043,6 @@
       a.okCat = okCat;
       a.okDog = okDog;
       a.tags = buildAnimalTags(rawTags, okCat, okDog);
-      a.need = null;
       a.note = document.getElementById('edit-animal-note').value.trim() || a.note;
       a.inFoster = document.getElementById('edit-animal-foster').checked;
       a.photo = state.editPhotoDataUrl || null;
@@ -733,8 +1050,9 @@
       closeAnimalEdit();
       pushAlert('staff', shelterId, 'Annonce mise à jour : ' + a.name);
       saveSharedData();
+      await syncShelterAnimals(shelterId);
       render();
-      toast('Annonce enregistrée');
+      toast('Annonce enregistrée en ligne');
     }
 
     function pushToTrash(shelterId, animal) {
@@ -747,7 +1065,7 @@
       state.trashByShelter[shelterId] = state.trashByShelter[shelterId].slice(0, 5);
     }
 
-    function restoreFromTrash(shelterId, animalId) {
+    async function restoreFromTrash(shelterId, animalId) {
       if (!canDeleteDirectly(shelterId)) return toast("Réservé à l'Admin refuge ou Super-Admin");
       const trash = state.trashByShelter[shelterId] || [];
       const idx = trash.findIndex(x => x.id === animalId);
@@ -758,11 +1076,12 @@
       if (s) s.animals.unshift(cleanAnimal);
       pushAlert('staff', shelterId, 'Annonce restaurée depuis la corbeille : ' + cleanAnimal.name);
       saveSharedData();
+      await syncShelterAnimals(shelterId);
       render();
       toast('Annonce remise dans la vitrine');
     }
 
-    function deleteAnimalAnnouncement(shelterId, animalId) {
+    async function deleteAnimalAnnouncement(shelterId, animalId) {
       const s = SHELTERS.find(x => x.id === shelterId);
       const animal = s?.animals.find(x => x.id === animalId);
       if (!s || !animal) return;
@@ -777,6 +1096,7 @@
           reason, requestedBy: state.user?.email || 'Bénévole'
         });
         pushAlert('staff', shelterId, `Demande de suppression de ${animal.name} par un bénévole (${reason})`);
+        saveSharedData();
         render();
         return toast("Demande envoyée à l'Admin refuge");
       }
@@ -785,11 +1105,12 @@
       pushToTrash(shelterId, animal);
       pushAlert('staff', shelterId, `Annonce déplacée dans la corbeille : ${animal.name}`);
       saveSharedData();
+      await syncShelterAnimals(shelterId, animal);
       render();
-      toast('Déplacé dans la corbeille (max 5)');
+      toast('Déplacé dans la corbeille');
     }
 
-    function decideDeleteRequest(delId, approve) {
+    async function decideDeleteRequest(delId, approve) {
       if (!canDeleteDirectly()) return;
       const reqIdx = state.pendingDeleteRequests.findIndex(d => d.id === delId);
       if (reqIdx === -1) return;
@@ -802,6 +1123,7 @@
         if (s && animal) {
           s.animals = s.animals.filter(x => x.id !== req.animalId);
           pushToTrash(req.shelterId, animal);
+          await syncShelterAnimals(req.shelterId, animal);
         }
         pushAlert('staff', req.shelterId, `Suppression confirmée pour ${req.animalName} (corbeille)`);
         toast('Suppression confirmée');
@@ -809,6 +1131,7 @@
         pushAlert('staff', req.shelterId, `Suppression refusée pour ${req.animalName}`);
         toast('Suppression refusée');
       }
+      saveSharedData();
       render();
     }
 
@@ -818,7 +1141,7 @@
     }
     function onAnimalDragOver(e, el) { e.preventDefault(); if (el) el.classList.add('drag-over'); }
     function onAnimalDragLeave(el) { if (el) el.classList.remove('drag-over'); }
-    function onAnimalDrop(e, shelterId, targetAnimalId) {
+    async function onAnimalDrop(e, shelterId, targetAnimalId) {
       e.preventDefault();
       document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
       const sourceId = state.dragAnimalId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
@@ -832,10 +1155,11 @@
       const [moved] = s.animals.splice(fromIdx, 1);
       s.animals.splice(toIdx, 0, moved);
       saveSharedData();
+      await syncShelterAnimals(shelterId);
       render();
-      toast('Ordre des annonces mis à jour');
+      toast('Ordre mis à jour pour tout le monde');
     }
-    function moveAnimalOrder(shelterId, animalId, delta) {
+    async function moveAnimalOrder(shelterId, animalId, delta) {
       const s = SHELTERS.find(x => x.id === shelterId);
       if (!s || !canManageShelter(shelterId)) return;
       const idx = s.animals.findIndex(x => x.id === animalId);
@@ -843,11 +1167,14 @@
       if (idx === -1 || nextIdx < 0 || nextIdx >= s.animals.length) return;
       const [moved] = s.animals.splice(idx, 1);
       s.animals.splice(nextIdx, 0, moved);
+      saveSharedData();
+      await syncShelterAnimals(shelterId);
       render();
+      toast('Ordre mis à jour pour tout le monde');
     }
 
     /* --- BESOINS / DONS --- */
-    function addShelterNeed(e, shelterId) {
+    async function addShelterNeed(e, shelterId) {
       e.preventDefault();
       if (!canManageShelter(shelterId)) return;
       const title = (document.getElementById('new-need-title')?.value || '').trim();
@@ -856,33 +1183,33 @@
       const note = (document.getElementById('new-need-note')?.value || '').trim();
       const urgent = Boolean(document.getElementById('new-need-urgent')?.checked);
       if (!title) return;
-      if (!state.needsByShelter[shelterId]) state.needsByShelter[shelterId] = [];
-      state.needsByShelter[shelterId].unshift({
-        id: 'n_' + Date.now(),
-        title, category, qty, note, urgent, done: false
-      });
+      ensureShelterBuckets(shelterId);
+      state.needsByShelter[shelterId].unshift({ id: 'n_' + Date.now(), title, category, qty, note, urgent, done: false });
       pushAlert('staff', shelterId, 'Nouveau besoin ajouté : ' + title);
       saveSharedData();
+      await syncShelterNeeds(shelterId);
       render();
-      toast('Besoin ajouté à la liste');
+      toast('Besoin ajouté en ligne');
     }
 
-    function toggleShelterNeedDone(shelterId, needId) {
+    async function toggleShelterNeedDone(shelterId, needId) {
       const list = state.needsByShelter[shelterId] || [];
       const item = list.find(n => n.id === needId);
       if (!item) return;
       item.done = !item.done;
       saveSharedData();
+      await syncShelterNeeds(shelterId);
       render();
       toast(item.done ? 'Merci ! Don noté.' : 'Statut réinitialisé');
     }
 
-    function deleteShelterNeed(shelterId, needId) {
+    async function deleteShelterNeed(shelterId, needId) {
       if (!canManageShelter(shelterId)) return;
       state.needsByShelter[shelterId] = (state.needsByShelter[shelterId] || []).filter(n => n.id !== needId);
       saveSharedData();
+      await deleteShelterNeedRow(needId);
       render();
-      toast('Besoin retiré de la liste');
+      toast('Besoin retiré');
     }
 
     function assignRole(e) {
@@ -894,12 +1221,13 @@
       const existing = state.roleAssignments.find(r => r.email.toLowerCase() === email);
       if (existing) { existing.role = role; existing.shelterId = shelterId; }
       else state.roleAssignments.push({ email, role, shelterId });
+      saveSharedData();
       e.target.reset();
       render();
       toast('Rôle attribué');
     }
 
-    function volunteerProposeChange(reqId, type) {
+    async function volunteerProposeChange(reqId, type) {
       const req = state.requests.find(r => r.id === reqId);
       if (!req) return;
       const newSlot = type === 'modify' ? prompt('Nouveau créneau proposé :', req.slot) || req.slot : req.slot;
@@ -909,16 +1237,20 @@
       req.pendingChange = { type, newSlot, reason, requestedBy: state.user?.email || 'Bénévole' };
       req.history.push(`Bénévole : demande de confirmation (${type}) — ${reason}`);
       pushAlert('staff', req.shelterId, `Confirmation RDV demandée (${type}) pour ${req.animalName}`);
+      saveSharedData();
+      await syncRequestRow(req);
       render();
       toast("Demande envoyée à l'Admin refuge");
     }
 
-    function adminDecideRequest(reqId, decision, customSlot = null) {
+    async function adminDecideRequest(reqId, decision, customSlot = null) {
       const req = state.requests.find(r => r.id === reqId);
       if (!req || !canDeleteDirectly(req.shelterId)) return;
       if (decision === 'delete') {
         state.requests = state.requests.filter(r => r.id !== reqId);
         pushAlert('user', req.shelterId, 'Votre RDV pour ' + req.animalName + ' a été supprimé.');
+        saveSharedData();
+        await deleteRequestRow(reqId);
         render();
         return toast('RDV supprimé');
       }
@@ -928,6 +1260,7 @@
       req.history.push('Admin : ' + decision + ' (' + req.slot + ')');
       pushAlert('user', req.shelterId, 'RDV ' + req.animalName + ' : ' + decision + ' (' + req.slot + ')');
       saveSharedData();
+      await syncRequestRow(req);
       render();
       toast('RDV ' + decision.toLowerCase());
     }
@@ -939,8 +1272,8 @@
       const a = Math.sin(toRad(lat2-lat1)/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(toRad(lng2-lng1)/2)**2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     }
-    const getShelterDistanceKm = s => state.userCoords ? Math.max(1, Math.round(haversineKm(state.userCoords.lat, state.userCoords.lng, s.lat, s.lng))) : s.distanceKm;
-    const getShelterTravelMin = s => state.userCoords ? Math.max(5, Math.round((getShelterDistanceKm(s) / 75) * 60)) : s.travelMin;
+    const getShelterDistanceKm = s => state.userCoords ? Math.max(1, Math.round(haversineKm(state.userCoords.lat, state.userCoords.lng, s.lat, s.lng))) : (s.distanceKm || 15);
+    const getShelterTravelMin = s => state.userCoords ? Math.max(5, Math.round((getShelterDistanceKm(s) / 75) * 60)) : (s.travelMin || 20);
 
     function locateUser() {
       if (!navigator.geolocation) return toast('Géolocalisation non supportée');
@@ -977,16 +1310,17 @@
       if (ctaCount) ctaCount.textContent = `Voir les refuges (${list.length} disponible${list.length > 1 ? 's' : ''})`;
       container.innerHTML = list.map(s => `
         <button onclick="openShelter('${s.id}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-          <div class="h-20 bg-gradient-to-br ${s.bannerGradient} px-4 flex items-center justify-between">
-            <span class="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center text-xl">${s.badge}</span>
-            <span class="text-2xl">🐕 🐈</span>
+          <div class="h-20 bg-gradient-to-br ${s.bannerGradient || 'from-teal-100 via-emerald-50 to-sky-50'} px-4 flex items-center justify-between">
+            <span class="w-10 h-10 rounded-xl bg-white/90 flex items-center justify-center text-xl">${s.badge || '🐾'}</span>
+            <span class="text-xs font-semibold bg-white/85 text-slate-700 px-2.5 py-1 rounded-full">${s.animals.length} fiche${s.animals.length > 1 ? 's' : ''}</span>
           </div>
           <div class="p-3.5 space-y-1.5">
             <div class="flex items-start justify-between gap-2">
               <div><p class="font-bold text-sm">${s.name}</p><p class="text-[11px] text-slate-500">${s.city}</p></div>
               <span class="text-[11px] text-slate-400">${getShelterDistanceKm(s)} km</span>
             </div>
-            <p class="text-xs text-slate-600">${s.tagline}</p>
+            <p class="text-xs text-slate-600">${s.tagline || ''}</p>
+            ${s.website ? `<p class="text-[10px] text-teal-700 truncate">🔗 ${s.website}</p>` : ''}
           </div>
         </button>
       `).join('');
@@ -997,7 +1331,7 @@
     function setGeoMode(m) { state.geoMode = m; renderShelterCards(); }
     function scrollToResults() { document.getElementById('shelter-list')?.scrollIntoView({ behavior: 'smooth' }); }
 
-    /* --- RENDU RDV (SANS TEMPLATE IMBRIQUÉ) --- */
+    /* --- RENDU RDV --- */
     function renderRequestsHtml(s, list, canManage, volunteer, canDelete) {
       if (!list.length) {
         return `<p class="text-xs text-slate-500 text-center py-6">Aucune visite enregistrée sur ce refuge.</p>`;
@@ -1078,6 +1412,7 @@
     /* --- RENDU --- */
     function render() {
       try {
+        enforceStaffScope();
         _renderInternal();
       } catch (err) {
         console.error(err);
@@ -1087,7 +1422,7 @@
             <div class="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl p-4 text-xs space-y-2">
               <p class="font-bold">Erreur d’affichage</p>
               <p class="font-mono break-all">${String(err && err.message ? err.message : err)}</p>
-              <button onclick="resetSharedDemoData()" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold">Réinitialiser le cache local</button>
+              <button onclick="resetLocalCache()" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold">Réinitialiser le cache local</button>
             </div>
           `;
         }
@@ -1110,9 +1445,9 @@
         const isSignup = state.authMode === 'signup';
         main.innerHTML = `
           <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-sm">
-            <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">Multi-refuges</span>
+            <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">Multi-refuges • Temps réel</span>
             <h2 class="text-xl font-bold mt-2">${isSignup ? 'Créer un compte Dock&Pet' : 'Connexion Dock&Pet'}</h2>
-            <p class="text-xs text-emerald-50 mt-1">${isSignup ? 'Inscription utilisateur.' : 'Connecte-toi avec ton e-mail et ton mot de passe. Les annonces publiées sont partagées localement sur ce navigateur.'}</p>
+            <p class="text-xs text-emerald-50 mt-1">${isSignup ? 'Inscription utilisateur.' : 'Connecte-toi avec ton e-mail et ton mot de passe. Demandes, annonces et ordre sont synchronisés en ligne.'}</p>
           </div>
           ${isSignup ? `
             <form onsubmit="signupAccount(event)" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
@@ -1138,7 +1473,7 @@
         headerBadge.style.backgroundColor = '#0d9488'; headerBadge.textContent = '🐾';
         headerTitle.textContent = 'Refuges partenaires'; headerSub.textContent = state.user?.email || 'Invité';
         headerActions.innerHTML = `
-          ${isSuperAdmin() ? `<button onclick="state.screen='superadmin';render()" class="text-xs font-semibold text-white bg-slate-900 px-2.5 py-1.5 rounded-lg">Rôles</button>` : ''}
+          ${isSuperAdmin() ? `<button onclick="state.screen='superadmin';render()" class="text-xs font-semibold text-white bg-slate-900 px-2.5 py-1.5 rounded-lg">Admin</button>` : ''}
           <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
         `;
         main.innerHTML = `
@@ -1177,8 +1512,57 @@
           <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
         `;
         main.innerHTML = `
-          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-            <h2 class="font-bold text-base">Attribuer un rôle</h2>
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+            <div>
+              <h2 class="font-bold text-base">Créer un espace de refuge</h2>
+              <p class="text-[11px] text-slate-500">Fiche descriptive, localisation, site web et coordonnées.</p>
+            </div>
+            <form onsubmit="createShelterSpace(event)" class="space-y-2">
+              <input id="new-sh-name" required placeholder="Nom du refuge (ex. Refuge de Béziers)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="new-sh-city" required placeholder="Ville (ex. Béziers)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-sh-postal" placeholder="Code postal (34500)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <input id="new-sh-address" placeholder="Adresse complète" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="new-sh-lat" type="number" step="0.0001" placeholder="Latitude (ex. 43.3442)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-sh-lng" type="number" step="0.0001" placeholder="Longitude (ex. 3.2158)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="new-sh-phone" placeholder="Téléphone" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-sh-email" type="email" placeholder="E-mail du refuge" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <input id="new-sh-website" type="url" placeholder="Lien du site web (https://...)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <input id="new-sh-tagline" placeholder="Slogan / accroche courte" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <textarea id="new-sh-desc" rows="2" placeholder="Fiche descriptive du refuge" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
+              <input id="new-sh-rule" placeholder="Règle de visite (ex. Sur RDV uniquement)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="new-sh-badge" placeholder="Emoji badge (🐾)" value="🐾" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-sh-accent" type="color" value="#0d9488" class="w-full h-10 border border-slate-300 rounded-xl px-1 py-1 bg-white" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold">＋ Créer l’espace refuge</button>
+            </form>
+          </section>
+
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-sm">
+            <h3 class="font-bold text-sm">Refuges existants (${SHELTERS.length})</h3>
+            ${SHELTERS.map(sh => `
+              <div class="border border-slate-100 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold truncate">${sh.badge || '🐾'} ${sh.name}</p>
+                  <p class="text-[10px] text-slate-500 truncate">${sh.city}${sh.website ? ' • ' + sh.website : ''}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openShelter('${sh.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-[11px] font-semibold">Ouvrir</button>
+                  <button type="button" onclick="deleteShelterSpace('${sh.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold">×</button>
+                </div>
+              </div>
+            `).join('')}
+          </section>
+
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+            <h2 class="font-bold text-base">Attribuer un rôle & un refuge</h2>
+            <p class="text-[11px] text-slate-500">Les comptes Admin refuge et Bénévole ne voient et ne gèrent que le refuge attribué ici.</p>
             <form onsubmit="assignRole(event)" class="space-y-2.5">
               <input id="role-email" type="email" required placeholder="E-mail utilisateur" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
               <select id="role-select" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
@@ -1193,7 +1577,7 @@
               <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">Enregistrer le rôle</button>
             </form>
           </section>
-          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-sm">
             <h3 class="font-bold text-sm">Comptes configurés</h3>
             ${state.roleAssignments.map(r => `<div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2"><span class="font-medium truncate">${r.email}</span><span class="text-slate-500">${r.role}${r.shelterId?' • '+r.shelterId:''}</span></div>`).join('')}
           </section>
@@ -1208,11 +1592,11 @@
       const canManage = canManageShelter(s.id);
       const canDelete = canDeleteDirectly(s.id);
 
-      headerBadge.style.backgroundColor = s.accent; headerBadge.textContent = s.badge;
+      headerBadge.style.backgroundColor = s.accent; headerBadge.textContent = s.badge || '🐾';
       headerTitle.textContent = s.name;
       headerSub.textContent = shelterAdmin ? `${s.city} • Admin` : (volunteer ? `${s.city} • Bénévole` : s.city);
       headerActions.innerHTML = `
-        ${isSuperAdmin() ? `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>` : ''}
+        ${!isRestrictedStaff() ? `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>` : ''}
         <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
       `;
 
@@ -1231,7 +1615,9 @@
       nav.innerHTML = tabs.map(t => `<button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${state.tab===t.id?'text-white':'text-slate-600'}" style="${state.tab===t.id?`background:${s.accent}`:''}"><span>${t.icon}</span><span>${t.label}</span></button>`).join('');
 
       if (state.tab === 'animals') {
+        const bookedIds = canManage ? new Set() : getUserBookedAnimalIds(s.id);
         const filtered = s.animals.filter(a => {
+          if (!canManage && bookedIds.has(String(a.id))) return false;
           if (state.filter === 'all') return true;
           if (state.filter === 'ok_cat') return hasOkCat(a);
           if (state.filter === 'ok_dog') return hasOkDog(a);
@@ -1242,6 +1628,26 @@
         const pendingDeletes = state.pendingDeleteRequests.filter(d => d.shelterId === s.id);
 
         main.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <button type="button" onclick="state.infoOpen=!state.infoOpen;render()" class="w-full p-3 text-left flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900 truncate">ℹ️ Fiche du refuge • ${s.name}</p>
+                <p class="text-[11px] text-slate-500 truncate">${s.tagline || s.city}</p>
+              </div>
+              <span class="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-lg shrink-0">${state.infoOpen ? 'Masquer ▲' : 'Infos ▼'}</span>
+            </button>
+            ${state.infoOpen ? `
+              <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 text-xs text-slate-700 space-y-1.5 bg-slate-50">
+                ${s.description ? `<p>${s.description}</p>` : ''}
+                ${s.address ? `<p>📍 <strong>Adresse :</strong> ${s.address}</p>` : ''}
+                ${s.phone ? `<p>📞 <strong>Tél. :</strong> ${s.phone}</p>` : ''}
+                ${s.email ? `<p>✉️ <strong>E-mail :</strong> ${s.email}</p>` : ''}
+                ${s.website ? `<p>🔗 <a href="${s.website}" target="_blank" rel="noopener" class="text-teal-700 underline font-semibold">${s.website}</a></p>` : ''}
+                ${s.visitRule ? `<p class="text-[11px] text-slate-500">🕒 ${s.visitRule}</p>` : ''}
+              </div>
+            ` : ''}
+          </div>
+
           ${canManage ? `
             <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
               <div class="p-3 flex items-center justify-between gap-2">
@@ -1282,7 +1688,6 @@
                         OK Chien
                       </label>
                     </div>
-                    <p class="text-[10px] text-slate-500">Cocher les deux = compatible chat et chien.</p>
                   </div>
                   <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1.5">
                     <div class="flex items-center justify-between">
@@ -1342,7 +1747,7 @@
           </div>
 
           <div class="space-y-3">
-            ${filtered.map((a, idx) => `
+            ${filtered.length ? filtered.map((a, idx) => `
               <article
                 ${canManage ? `draggable="true" ondragstart="onAnimalDragStart(event,'${a.id}')" ondragover="onAnimalDragOver(event,this)" ondragleave="onAnimalDragLeave(this)" ondrop="onAnimalDrop(event,'${s.id}','${a.id}')"` : ''}
                 class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm transition"
@@ -1386,24 +1791,29 @@
                   `}
                 </div>
               </article>
-            `).join('')}
+            `).join('') : `
+              <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-1.5">
+                <p class="text-sm font-semibold text-slate-700">Aucune annonce publiée</p>
+                <p class="text-xs text-slate-500">${canManage ? 'Clique sur « + Publier une annonce » ci-dessus pour ajouter un animal.' : 'Aucune fiche disponible pour le moment (les animaux en cours de RDV sont masqués).'}</p>
+              </div>
+            `}
           </div>
         `;
       } else if (state.tab === 'rdv') {
         const cfg = getShelterHoursConfig(s.id);
-        const list = state.requests.filter(r => r.shelterId === s.id && (canManage || r.requesterEmail === state.user?.email || r.requester === state.user?.name));
+        const list = state.requests.filter(r => r.shelterId === s.id && (canManage || (r.requesterEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || r.requester === state.user?.name));
         main.innerHTML = `
           <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1">
             <div class="flex items-center justify-between">
               <h2 class="font-bold text-base">Visites & rendez-vous</h2>
               <span class="text-[11px] text-slate-500">${list.length} fiche${list.length > 1 ? 's' : ''}</span>
             </div>
-            <p class="text-xs text-slate-500">Ouverture indicative : <strong>${cfg.days.join(', ')} • ${cfg.startHour}h–${cfg.endHour}h</strong>. Les horaires ne sont jamais refusés ; seul le pré-filtrage critères peut bloquer.</p>
+            <p class="text-xs text-slate-500">${cfg ? `Ouverture indicative : <strong>${cfg.days.join(', ')} • ${cfg.startHour}h–${cfg.endHour}h</strong>.` : 'Plages d’ouverture non encore configurées par le refuge.'}</p>
           </div>
           ${renderRequestsHtml(s, list, canManage, volunteer, canDelete)}
         `;
       } else if (state.tab === 'planning' && canManage) {
-        const cfg = getShelterHoursConfig(s.id);
+        const cfg = getShelterHoursConfig(s.id) || { days: [], startHour: 12, endHour: 16, note: '' };
         const loads = getDayLoadEstimates(s.id);
         const maxCount = Math.max(1, ...loads.map(l => l.count));
         const busiest = [...loads].sort((a,b) => b.count - a.count)[0];
@@ -1414,24 +1824,6 @@
             <div class="flex items-center justify-between">
               <h2 class="font-bold text-base">Planning de charge (indicatif)</h2>
               <span class="text-[10px] font-semibold bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full">Bénévoles & ménage</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5">
-              <div>
-                <label class="text-[10px] text-slate-500 block">Début</label>
-                <input type="date" value="${state.planningRangeStart}" onchange="state.planningRangeStart=this.value;render()" class="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[11px]" />
-              </div>
-              <div>
-                <label class="text-[10px] text-slate-500 block">Fin</label>
-                <input type="date" value="${state.planningRangeEnd}" onchange="state.planningRangeEnd=this.value;render()" class="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[11px]" />
-              </div>
-              <div>
-                <label class="text-[10px] text-slate-500 block">Zoom</label>
-                <select onchange="state.planningZoom=this.value;render()" class="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] bg-white">
-                  <option value="day" ${state.planningZoom==='day'?'selected':''}>Jour</option>
-                  <option value="week" ${state.planningZoom==='week'?'selected':''}>Semaine</option>
-                  <option value="month" ${state.planningZoom==='month'?'selected':''}>Mois</option>
-                </select>
-              </div>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px]">
               <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
@@ -1489,7 +1881,7 @@
                   <input id="oh-end" type="number" min="7" max="22" value="${cfg.endHour}" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm" />
                 </div>
               </div>
-              <input id="oh-note" value="${(cfg.note || '').replace(/"/g, '&quot;')}" placeholder="Consigne (ex. accueil libre de 12h à 16h)" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+              <input id="oh-note" value="${(cfg.note || '').replace(/"/g, '&quot;')}" placeholder="Consigne" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
               <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Enregistrer la plage d'ouverture</button>
             </form>
           ` : ''}
@@ -1508,7 +1900,7 @@
           ${canManage ? `
             <form onsubmit="addShelterNeed(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2 shadow-sm">
               <p class="text-xs font-bold text-slate-900">＋ Ajouter une demande de don</p>
-              <input id="new-need-title" required placeholder="Objet ou denrée (ex. Croquettes chaton, couvertures)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              <input id="new-need-title" required placeholder="Objet ou denrée" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
               <div class="grid grid-cols-2 gap-2">
                 <select id="new-need-category" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm bg-white">
                   <option value="Alimentation">Alimentation</option>
@@ -1517,7 +1909,7 @@
                   <option value="Hygiène / Soins">Hygiène / Soins</option>
                   <option value="Autre">Autre</option>
                 </select>
-                <input id="new-need-qty" placeholder="Quantité (ex. 2 sacs)" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+                <input id="new-need-qty" placeholder="Quantité" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
               </div>
               <input id="new-need-note" placeholder="Précision utile (optionnel)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
               <label class="flex items-center gap-2 text-xs text-slate-700">
@@ -1553,6 +1945,7 @@
     function openDetail(animalId) {
       const s = currentShelter();
       const a = s.animals.find(x => x.id === animalId);
+      if (!a) return;
       document.getElementById('detail-body').innerHTML = `
         <div class="bg-gradient-to-br from-emerald-50 to-slate-100 rounded-2xl overflow-hidden text-center">
           ${a.photo ? `<img src="${a.photo}" alt="${a.name}" class="w-full h-52 object-cover" />` : `<div class="pt-6 text-6xl">${a.emoji}</div>`}
@@ -1571,15 +1964,11 @@
     const ALL_DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
     function getShelterHoursConfig(shelterId) {
-      return state.openingHoursByShelter[shelterId] || {
-        days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
-        startHour: 12,
-        endHour: 16,
-        note: 'Accueil libre'
-      };
+      return state.openingHoursByShelter[shelterId] || null;
     }
 
     function buildHourSlots(cfg) {
+      if (!cfg) return ['10h', '14h', '16h'];
       const start = Math.max(6, Math.min(20, parseInt(cfg.startHour, 10) || 12));
       const end = Math.max(start + 1, Math.min(22, parseInt(cfg.endHour, 10) || 16));
       const out = [];
@@ -1587,20 +1976,16 @@
       return out;
     }
 
-    function saveOpeningHours(e, shelterId) {
+    async function saveOpeningHours(e, shelterId) {
       e.preventDefault();
       if (!canManageShelter(shelterId)) return;
       const days = ALL_DAYS.filter(d => document.getElementById('oh-day-' + d)?.checked);
       const startHour = parseInt(document.getElementById('oh-start')?.value, 10) || 12;
       const endHour = parseInt(document.getElementById('oh-end')?.value, 10) || 16;
-      const note = (document.getElementById('oh-note')?.value || '').trim() || 'Accueil libre';
-      state.openingHoursByShelter[shelterId] = {
-        days: days.length ? days : ['Lun', 'Sam'],
-        startHour,
-        endHour: Math.max(startHour + 1, endHour),
-        note
-      };
+      const note = (document.getElementById('oh-note')?.value || '').trim();
+      state.openingHoursByShelter[shelterId] = { days: days.length ? days : ['Lun', 'Sam'], startHour, endHour: Math.max(startHour + 1, endHour), note };
       saveSharedData();
+      await syncOpeningHoursRow(shelterId);
       render();
       toast('Plages d’ouverture mises à jour');
     }
@@ -1608,7 +1993,8 @@
     function openVisit(animalId) {
       const s = currentShelter();
       const a = s.animals.find(x => x.id === animalId);
-      const cfg = getShelterHoursConfig(s.id);
+      if (!a) return;
+      const cfg = getShelterHoursConfig(s.id) || { days: ALL_DAYS, startHour: 9, endHour: 18 };
       const hours = buildHourSlots(cfg);
       const key = (state.user?.email || state.user?.name || 'guest').toLowerCase();
       const savedProfile = state.householdProfiles[key] || {};
@@ -1618,12 +2004,8 @@
       document.getElementById('visit-submit').style.backgroundColor = s.accent;
       document.getElementById('visit-open-window-label').textContent = `${cfg.days.join(', ')} • ${cfg.startHour}h-${cfg.endHour}h`;
 
-      if (state.user?.name && !document.getElementById('visit-name').value) {
-        document.getElementById('visit-name').value = state.user.name;
-      }
-      if (state.user?.email && !document.getElementById('visit-contact').value) {
-        document.getElementById('visit-contact').value = state.user.email;
-      }
+      if (state.user?.name && !document.getElementById('visit-name').value) document.getElementById('visit-name').value = state.user.name;
+      if (state.user?.email && !document.getElementById('visit-contact').value) document.getElementById('visit-contact').value = state.user.email;
       if (savedProfile.housing) document.getElementById('visit-housing').value = savedProfile.housing;
       if (savedProfile.outdoor) document.getElementById('visit-outdoor').value = savedProfile.outdoor;
       document.getElementById('visit-children').checked = Boolean(savedProfile.children);
@@ -1649,10 +2031,11 @@
     }
     function closeVisit() { document.getElementById('visit-sheet').classList.add('hidden'); }
 
-    function submitVisit(e) {
+    async function submitVisit(e) {
       e.preventDefault();
       const s = currentShelter();
       const a = s.animals.find(x => x.id === document.getElementById('visit-animal-id').value);
+      if (!a) return;
       const requester = document.getElementById('visit-name').value.trim() || 'Utilisateur';
       const contact = document.getElementById('visit-contact').value.trim();
       const household = {
@@ -1668,18 +2051,19 @@
 
       const days = Array.from(document.querySelectorAll('input[name="visit-day"]:checked')).map(i => i.value);
       const hours = Array.from(document.querySelectorAll('input[name="visit-hour"]:checked')).map(i => i.value);
-      const finalDays = days.length ? days : [getShelterHoursConfig(s.id).days[0] || 'Sam'];
+      const fallbackDay = (getShelterHoursConfig(s.id)?.days?.[0]) || 'Sam';
+      const finalDays = days.length ? days : [fallbackDay];
       const finalHours = hours.length ? hours : ['12h'];
       const slot = `${finalDays.join(', ')} • ${finalHours.join(', ')}`;
 
-      state.requests.unshift({
+      const newReq = {
         id: Date.now(),
         shelterId: s.id,
         animalId: a.id,
         animalName: a.name,
         requester,
         contact,
-        requesterEmail: state.user?.email || '',
+        requesterEmail: (state.user?.email || contact || '').toLowerCase(),
         household,
         days: finalDays,
         hours: finalHours,
@@ -1691,21 +2075,24 @@
         status: 'En attente',
         pendingChange: null,
         history: ['Demande envoyée (' + slot + ')']
-      });
+      };
+
+      state.requests.unshift(newReq);
       pushAlert('staff', s.id, `Nouvelle demande visite pour ${a.name} (${requester})`);
       saveSharedData();
+      await syncRequestRow(newReq);
       e.target.reset();
       closeVisit();
       state.tab = 'rdv';
       render();
-      toast('Demande envoyée (horaires indicatifs)');
+      toast('Demande envoyée en ligne');
     }
 
-    function blockCriteriaAndProposeAlternative(reqId) {
+    async function blockCriteriaAndProposeAlternative(reqId) {
       const req = state.requests.find(r => r.id === reqId);
       if (!req || !canDeleteDirectly(req.shelterId)) return;
       const s = SHELTERS.find(x => x.id === req.shelterId);
-      const reason = prompt('Motif du blocage critères (ex. jardin clôturé requis, pas d’autre chat) :', 'Critères foyer non compatibles avec ' + req.animalName) || 'Critères non compatibles';
+      const reason = prompt('Motif du blocage critères :', 'Critères foyer non compatibles avec ' + req.animalName) || 'Critères non compatibles';
       const altSelect = document.getElementById('alt-animal-' + reqId);
       const altId = altSelect ? altSelect.value : '';
       const altAnimal = s?.animals.find(x => x.id === altId);
@@ -1717,7 +2104,6 @@
         req.alternativeAnimalName = altAnimal.name;
         req.status = 'Alternative proposée';
         req.history.push(`Critères bloqués (${reason}) → proposition : ${altAnimal.name}`);
-        pushAlert('user', req.shelterId, `Visite ${req.animalName} bloquée : alternative proposée avec ${altAnimal.name}.`);
         toast('Alternative proposée : ' + altAnimal.name);
       } else {
         req.criteriaStatus = 'Bloqué (critères)';
@@ -1725,27 +2111,27 @@
         req.alternativeAnimalName = null;
         req.status = 'Bloqué (critères)';
         req.history.push(`Critères bloqués (${reason})`);
-        pushAlert('user', req.shelterId, `Visite ${req.animalName} bloquée : ${reason}`);
         toast('Visite bloquée (critères)');
       }
       saveSharedData();
+      await syncRequestRow(req);
       render();
     }
 
-    function authorizeCriteriaVisit(reqId) {
+    async function authorizeCriteriaVisit(reqId) {
       const req = state.requests.find(r => r.id === reqId);
       if (!req || !canDeleteDirectly(req.shelterId)) return;
       req.criteriaStatus = 'Autorisé';
       req.blockReason = '';
       req.status = 'Validé';
       req.history.push(`Critères validés — passage indicatif : ${req.slot}`);
-      pushAlert('user', req.shelterId, `Critères OK pour ${req.animalName} ! Passage possible : ${req.slot}`);
       saveSharedData();
+      await syncRequestRow(req);
       render();
-      toast('Visite validée (reste affichée)');
+      toast('Visite validée');
     }
 
-    function acceptAlternativeAnimal(reqId) {
+    async function acceptAlternativeAnimal(reqId) {
       const req = state.requests.find(r => r.id === reqId);
       if (!req || !req.alternativeAnimalId) return;
       req.animalId = req.alternativeAnimalId;
@@ -1753,36 +2139,32 @@
       req.criteriaStatus = 'Autorisé';
       req.status = 'Validé';
       req.history.push(`Utilisateur a accepté l'alternative : ${req.animalName}`);
-      pushAlert('staff', req.shelterId, `${req.requester} a accepté l'alternative ${req.animalName}.`);
       saveSharedData();
+      await syncRequestRow(req);
       render();
       toast('Alternative acceptée !');
     }
 
-    function declineAlternativeAnimal(reqId) {
+    async function declineAlternativeAnimal(reqId) {
       const req = state.requests.find(r => r.id === reqId);
       if (!req) return;
       req.status = 'Clôturé';
       req.history.push('Utilisateur a décliné la proposition alternative');
       saveSharedData();
+      await syncRequestRow(req);
       render();
       toast('Proposition déclinée');
     }
 
     function getDayLoadEstimates(shelterId) {
       const cfg = getShelterHoursConfig(shelterId);
+      const openDays = cfg?.days || [];
       const list = state.requests.filter(r => r.shelterId === shelterId && r.status !== 'Bloqué (critères)' && r.status !== 'Clôturé');
       return ALL_DAYS.map((day, i) => {
-        const isOpen = cfg.days.includes(day);
+        const isOpen = openDays.includes(day);
         const count = list.filter(r => (r.days || []).includes(day)).length;
         const staffNeeded = count >= 4 ? 4 : count >= 2 ? 3 : count === 1 ? 2 : 1;
-        const advice = !isOpen
-          ? 'Fermé — entretien / admin'
-          : count >= 4
-          ? 'Renfort bénévoles accueil'
-          : count >= 2
-          ? 'Équipe standard'
-          : 'Calme — ménage & box OK';
+        const advice = !isOpen ? 'Fermé — entretien / admin' : count >= 4 ? 'Renfort bénévoles accueil' : count >= 2 ? 'Équipe standard' : 'Calme — ménage & box OK';
         return { day, dayIndex: i, isOpen, count, staffNeeded, advice };
       });
     }
@@ -1800,11 +2182,17 @@
 
     (async function init() {
       loadSharedData();
+      await pullRemoteState();
+      subscribeRealtime();
       if (!sb) return render();
       let restored = false;
       sb.auth.onAuthStateChange(async (event, nextSession) => {
         if (event === 'SIGNED_OUT') { state.user = null; state.screen = 'auth'; saveLocalSession(null); return render(); }
-        if (nextSession?.user && ['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED'].includes(event)) { restored = true; await hydrateUser(nextSession.user, event === 'INITIAL_SESSION'); }
+        if (nextSession?.user && ['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED'].includes(event)) {
+          restored = true;
+          await pullRemoteState();
+          await hydrateUser(nextSession.user, event === 'INITIAL_SESSION');
+        }
       });
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user && !restored) await hydrateUser(session.user, true);
