@@ -270,6 +270,76 @@
     </div>
 
     <!-- TOAST -->
+    <div id="donation-sheet" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-900/60 flex items-end">
+      <form onsubmit="submitDonationProposal(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-2.5 shadow-2xl max-h-[92dvh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-base">Proposer un don au refuge</h3>
+            <p class="text-[11px] text-slate-500">Don financier (type Wero/virement) ou dépôt matériel sur place</p>
+          </div>
+          <button type="button" onclick="closeDonationModal()" class="text-slate-400 text-xl leading-none">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 text-xs font-semibold">
+          <button type="button" id="don-type-money" onclick="setDonationKind('money')" class="py-2 rounded-xl border border-teal-700 bg-teal-700 text-white">💶 Argent</button>
+          <button type="button" id="don-type-food" onclick="setDonationKind('food')" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700">🍖 Alimentaire</button>
+          <button type="button" id="don-type-utility" onclick="setDonationKind('utility')" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700">🧸 Utilitaire</button>
+        </div>
+        <input type="hidden" id="don-kind" value="money" />
+
+        <div class="grid grid-cols-2 gap-2">
+          <input id="don-donor-name" required placeholder="Votre nom" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input id="don-donor-contact" required placeholder="E-mail ou téléphone" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+
+        <div id="don-money-box" class="border border-emerald-200 bg-emerald-50/60 rounded-2xl p-3 space-y-2">
+          <p class="text-xs font-bold text-emerald-950">Don financier (Wero / virement instantané)</p>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="don-amount" type="number" min="1" step="0.5" placeholder="Montant (€)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+            <select id="don-payment-method" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
+              <option value="Wero (simulation)">Wero (paiement direct)</option>
+              <option value="Virement instantané">Virement instantané</option>
+              <option value="Carte / Lien refuge">Lien don en ligne</option>
+            </select>
+          </div>
+          <p class="text-[10px] text-emerald-900/80">Astuce : pour un vrai encaissement sans commission lourde, reliez un lien Wero/SEPA ou Stripe Checkout côté refuge.</p>
+        </div>
+
+        <div id="don-material-box" class="hidden border border-slate-200 bg-slate-50 rounded-2xl p-3 space-y-2">
+          <p class="text-xs font-bold text-slate-900">Ce que vous pensez apporter sur place</p>
+          <textarea id="don-items-desc" rows="2" placeholder="Ex. 4 couvertures polaires propres, 2 sacs de croquettes..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-slate-500 block">Jour indicatif</label>
+              <select id="don-drop-day" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
+                <option value="Lun">Lundi</option>
+                <option value="Mar">Mardi</option>
+                <option value="Mer">Mercredi</option>
+                <option value="Jeu">Jeudi</option>
+                <option value="Ven">Vendredi</option>
+                <option value="Sam">Samedi</option>
+                <option value="Dim">Dimanche</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-500 block">Heure indicative</label>
+              <input id="don-drop-time" type="time" value="15:00" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white" />
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-700">Photo des articles (optionnel)</span>
+              <button type="button" onclick="clearDonationPhoto()" class="text-[11px] text-rose-600 underline">Retirer</button>
+            </div>
+            <div id="don-photo-preview" class="h-24 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden text-[11px] text-slate-400">Aucune photo</div>
+            <input type="file" accept="image/*" onchange="handleDonationPhoto(event)" class="w-full text-xs text-slate-600" />
+          </div>
+        </div>
+
+        <button id="don-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-teal-700 text-white text-sm font-semibold">Envoyer la proposition de don</button>
+      </form>
+    </div>
+
     <div id="visit-notice-modal" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-950/65 flex items-center justify-center p-4">
       <div class="bg-white w-full rounded-3xl p-5 space-y-4 shadow-2xl border border-amber-200">
         <div class="flex items-start gap-3">
@@ -717,6 +787,7 @@
         const hasOpenModal = [
           'visit-sheet',
           'visit-notice-modal',
+          'donation-sheet',
           'edit-animal-sheet',
           'edit-shelter-sheet',
           'crop-sheet',
@@ -2182,56 +2253,51 @@
           ` : ''}
         `;
       } else {
-        const needs = state.needsByShelter[s.id] || [];
+        const donations = getShelterDonations(s.id);
+        const visibleDonations = canManage
+          ? donations
+          : donations.filter(d => (d.donorEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || d.donorName === state.user?.name);
         main.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1">
-            <div class="flex items-center justify-between">
-              <h2 class="font-bold text-base">Liste des besoins du refuge</h2>
-              <span class="text-[11px] text-slate-500">${needs.length} demande${needs.length > 1 ? 's' : ''}</span>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="font-bold text-base">Dons & dépôts sur place</h2>
+                <p class="text-xs text-slate-500">Don financier (Wero / virement) ou proposition de dépôt matériel avec photo et créneau indicatif.</p>
+              </div>
+              <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${visibleDonations.length}</span>
             </div>
-            <p class="text-xs text-slate-500">Les dons vont au stock général du refuge pour aider équitablement tous les animaux.</p>
+            <button type="button" onclick="openDonationModal('${s.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">＋ Faire un don / proposer un dépôt</button>
           </div>
 
-          ${canManage ? `
-            <form onsubmit="addShelterNeed(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2 shadow-sm">
-              <p class="text-xs font-bold text-slate-900">＋ Ajouter une demande de don</p>
-              <input id="new-need-title" required placeholder="Objet ou denrée" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
-              <div class="grid grid-cols-2 gap-2">
-                <select id="new-need-category" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm bg-white">
-                  <option value="Alimentation">Alimentation</option>
-                  <option value="Confort">Confort</option>
-                  <option value="Équipement">Équipement</option>
-                  <option value="Hygiène / Soins">Hygiène / Soins</option>
-                  <option value="Autre">Autre</option>
-                </select>
-                <input id="new-need-qty" placeholder="Quantité" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
-              </div>
-              <input id="new-need-note" placeholder="Précision utile (optionnel)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
-              <label class="flex items-center gap-2 text-xs text-slate-700">
-                <input id="new-need-urgent" type="checkbox" class="rounded border-slate-300" />
-                Besoin urgent
-              </label>
-              <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Ajouter à la liste</button>
-            </form>
-          ` : ''}
-
           <div class="space-y-2.5">
-            ${needs.length ? needs.map(n => `
-              <div class="bg-white border ${n.urgent ? 'border-amber-300' : 'border-slate-200'} rounded-2xl p-4 flex items-start justify-between gap-3 shadow-sm">
-                <div class="space-y-1 min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${n.category}</span>
-                    ${n.urgent ? `<span class="text-[10px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Urgent</span>` : ''}
+            ${visibleDonations.length ? visibleDonations.map(d => {
+              const badge =
+                d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
+                : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800'
+                : 'bg-amber-100 text-amber-900';
+              const kindLabel = d.kind === 'money' ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
+              return `
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-[11px] font-semibold text-teal-800">${kindLabel}</p>
+                      <p class="font-bold text-sm text-slate-900">${d.summary}</p>
+                      <p class="text-[11px] text-slate-500">Par ${d.donorName} (${d.donorContact || d.donorEmail || 'contact'})</p>
+                    </div>
+                    <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${d.status}</span>
                   </div>
-                  <p class="font-bold text-sm text-slate-900">${n.title}</p>
-                  <p class="text-xs text-slate-600">Quantité : ${n.qty}${n.note ? ' • ' + n.note : ''}</p>
+                  ${d.dropSlot ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">🕒 Passage indicatif : <strong>${d.dropSlot}</strong></p>` : ''}
+                  ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-36 object-cover rounded-xl border border-slate-200" />` : ''}
+                  ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border rounded-xl p-2.5">💬 Réponse refuge : ${d.reviewReason}</p>` : ''}
+                  ${canManage && d.status === 'En attente' ? `
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                      <button type="button" onclick="reviewDonation('${s.id}','${d.id}', true)" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Accepter</button>
+                      <button type="button" onclick="reviewDonation('${s.id}','${d.id}', false)" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">✕ Refuser (motif)</button>
+                    </div>
+                  ` : ''}
                 </div>
-                <div class="flex flex-col gap-1.5 shrink-0">
-                  <button onclick="toggleShelterNeedDone('${s.id}','${n.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${n.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${n.done ? 'Noté ✓' : 'Proposer'}</button>
-                  ${canManage ? `<button onclick="deleteShelterNeed('${s.id}','${n.id}')" class="px-3 py-1 rounded-xl text-[11px] font-semibold bg-rose-50 text-rose-700">Retirer</button>` : ''}
-                </div>
-              </div>
-            `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun besoin listé pour le moment.</p>`}
+              `;
+            }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune proposition de don enregistrée pour le moment.</p>`}
           </div>
         `;
       }
@@ -2324,6 +2390,141 @@
 
       document.getElementById('visit-sheet').classList.remove('hidden');
     }
+    /* --- DONS (ARGENT / ALIMENTAIRE / UTILITAIRE + VALIDATION REFUS) --- */
+    let _donationPhotoDataUrl = null;
+    function getShelterDonations(shelterId) {
+      if (!state.donationsByShelter) state.donationsByShelter = {};
+      if (!Array.isArray(state.donationsByShelter[shelterId])) state.donationsByShelter[shelterId] = [];
+      return state.donationsByShelter[shelterId];
+    }
+    function openDonationModal(shelterId) {
+      state.donationShelterId = shelterId || state.shelterId;
+      _donationPhotoDataUrl = null;
+      const p = document.getElementById('don-photo-preview');
+      if (p) p.innerHTML = 'Aucune photo';
+      if (state.user?.name) document.getElementById('don-donor-name').value = state.user.name;
+      if (state.user?.email) document.getElementById('don-donor-contact').value = state.user.email;
+      setDonationKind('money');
+      document.getElementById('donation-sheet').classList.remove('hidden');
+    }
+    function closeDonationModal() {
+      document.getElementById('donation-sheet').classList.add('hidden');
+    }
+    function setDonationKind(kind) {
+      document.getElementById('don-kind').value = kind;
+      ['money', 'food', 'utility'].forEach(k => {
+        const btn = document.getElementById('don-type-' + k);
+        if (!btn) return;
+        btn.className = k === kind
+          ? 'py-2 rounded-xl border border-teal-700 bg-teal-700 text-white'
+          : 'py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700';
+      });
+      const isMoney = kind === 'money';
+      document.getElementById('don-money-box').classList.toggle('hidden', !isMoney);
+      document.getElementById('don-material-box').classList.toggle('hidden', isMoney);
+      const desc = document.getElementById('don-items-desc');
+      if (desc && !isMoney) {
+        desc.placeholder = kind === 'food'
+          ? 'Ex. 2 sacs de croquettes chiot, boîtes pâtée...'
+          : 'Ex. 4 couvertures polaires, laisses, gamelles inox...';
+      }
+      const btn = document.getElementById('don-submit-btn');
+      if (btn) btn.textContent = isMoney ? 'Valider le don financier' : 'Envoyer la proposition de dépôt';
+    }
+    function handleDonationPhoto(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        _donationPhotoDataUrl = reader.result;
+        const box = document.getElementById('don-photo-preview');
+        if (box) box.innerHTML = `<img src="${_donationPhotoDataUrl}" class="w-full h-full object-cover" alt="Aperçu don" />`;
+      };
+      reader.readAsDataURL(file);
+    }
+    function clearDonationPhoto() {
+      _donationPhotoDataUrl = null;
+      const box = document.getElementById('don-photo-preview');
+      if (box) box.innerHTML = 'Aucune photo';
+    }
+    function saveDonationsCache() {
+      try { localStorage.setItem('dockpet_donations_v1', JSON.stringify(state.donationsByShelter || {})); } catch (_) {}
+    }
+    function loadDonationsCache() {
+      try {
+        const raw = localStorage.getItem('dockpet_donations_v1');
+        if (raw) state.donationsByShelter = JSON.parse(raw) || {};
+      } catch (_) {}
+    }
+    async function submitDonationProposal(e) {
+      e.preventDefault();
+      const shelterId = state.donationShelterId || state.shelterId;
+      const kind = document.getElementById('don-kind').value || 'money';
+      const donorName = document.getElementById('don-donor-name').value.trim();
+      const donorContact = document.getElementById('don-donor-contact').value.trim();
+      if (!donorName || !donorContact) return;
+
+      let summary = '';
+      let dropSlot = '';
+      let status = 'En attente';
+
+      if (kind === 'money') {
+        const amount = parseFloat(document.getElementById('don-amount').value);
+        const method = document.getElementById('don-payment-method').value;
+        if (!amount || amount <= 0) return toast('Indiquez un montant valide');
+        summary = `${amount.toFixed(2)} € via ${method}`;
+        status = 'Accepté';
+      } else {
+        const itemsDesc = document.getElementById('don-items-desc').value.trim();
+        if (!itemsDesc) return toast('Décrivez ce que vous apportez');
+        const day = document.getElementById('don-drop-day').value;
+        const time = document.getElementById('don-drop-time').value || '15:00';
+        summary = itemsDesc;
+        dropSlot = `${day} à ${time}`;
+      }
+
+      const list = getShelterDonations(shelterId);
+      const entry = {
+        id: 'don_' + Date.now(),
+        shelterId,
+        kind,
+        summary,
+        dropSlot,
+        photo: kind === 'money' ? null : (_donationPhotoDataUrl || null),
+        donorName,
+        donorContact,
+        donorEmail: (state.user?.email || donorContact || '').toLowerCase(),
+        status,
+        reviewReason: kind === 'money' ? 'Don financier enregistré' : '',
+        createdAt: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      };
+      list.unshift(entry);
+      saveDonationsCache();
+      pushAlert('staff', shelterId, `Nouveau don (${kind === 'money' ? 'argent' : 'dépôt'}) : ${summary}`);
+      closeDonationModal();
+      render();
+      toast(kind === 'money' ? 'Don financier enregistré' : 'Proposition envoyée au refuge');
+    }
+    function reviewDonation(shelterId, donId, accept) {
+      if (!canManageShelter(shelterId)) return;
+      const list = getShelterDonations(shelterId);
+      const don = list.find(d => d.id === donId);
+      if (!don) return;
+      if (accept) {
+        don.status = 'Accepté';
+        don.reviewReason = prompt('Message de confirmation (optionnel) :', 'Merci, nous vous attendons au créneau indiqué.') || 'Accepté par le refuge';
+        pushAlert('user', shelterId, `Votre don « ${don.summary} » a été accepté.`);
+      } else {
+        const reason = prompt('Motif du refus (ex. Nous ne prenons pas ce genre de produit) :') || 'Nous ne prenons pas ce genre de produit pour le moment.';
+        don.status = 'Refusé';
+        don.reviewReason = reason;
+        pushAlert('user', shelterId, `Votre don « ${don.summary} » a été refusé : ${reason}`);
+      }
+      saveDonationsCache();
+      render();
+      toast(accept ? 'Don accepté' : 'Don refusé avec motif');
+    }
+
     function openVisitNoticeModal() {
       const el = document.getElementById('visit-notice-modal');
       if (el) el.classList.remove('hidden');
@@ -2485,6 +2686,7 @@
 
     (async function init() {
       loadSharedData();
+      loadDonationsCache();
       await pullRemoteState();
       subscribeRealtime();
       if (!sb) return render();
