@@ -237,6 +237,19 @@
       trashOpen: false,
       // Corbeille par refuge (max 5 dernières annonces supprimées)
       trashByShelter: { perpignan: [], toulouse: [], montpellier: [] },
+      // Liste globale des besoins / demandes de dons par refuge (indépendante des animaux)
+      needsByShelter: {
+        perpignan: [
+          { id: 'n_p1', title: 'Sacs de croquettes sensibilité digestive', category: 'Alimentation', qty: '2 sacs', urgent: true, note: 'Pour le stock général du refuge', done: false },
+          { id: 'n_p2', title: 'Couvertures polaires propres', category: 'Confort', qty: '4 unités', urgent: false, note: 'Pour les box d’hiver', done: false }
+        ],
+        toulouse: [
+          { id: 'n_t1', title: 'Harnais taille M', category: 'Équipement', qty: '2 unités', urgent: true, note: 'Pour les balades quotidiennes', done: false }
+        ],
+        montpellier: [
+          { id: 'n_m1', title: 'Fontaine à eau', category: 'Équipement', qty: '1 unité', urgent: false, note: 'Pour la chatterie', done: false }
+        ]
+      },
       // Demandes de suppression d'annonce envoyées par les bénévoles à l'admin/super-admin
       pendingDeleteRequests: [],
       requests: [
@@ -664,6 +677,42 @@
     }
 
     /* --- RÔLES & RDV (BÉNÉVOLE = DEMANDE DE CONFIRMATION UNIQUEMENT) --- */
+    /* --- BESOINS / DONS (LISTE GLOBALE DU REFUGE, SANS LIEN ANIMAL) --- */
+    function addShelterNeed(e, shelterId) {
+      e.preventDefault();
+      if (!canManageShelter(shelterId)) return;
+      const title = (document.getElementById('new-need-title')?.value || '').trim();
+      const category = document.getElementById('new-need-category')?.value || 'Autre';
+      const qty = (document.getElementById('new-need-qty')?.value || '').trim() || '1';
+      const note = (document.getElementById('new-need-note')?.value || '').trim();
+      const urgent = Boolean(document.getElementById('new-need-urgent')?.checked);
+      if (!title) return;
+      if (!state.needsByShelter[shelterId]) state.needsByShelter[shelterId] = [];
+      state.needsByShelter[shelterId].unshift({
+        id: 'n_' + Date.now(),
+        title, category, qty, note, urgent, done: false
+      });
+      pushAlert('staff', shelterId, 'Nouveau besoin ajouté : ' + title);
+      render();
+      toast('Besoin ajouté à la liste');
+    }
+
+    function toggleShelterNeedDone(shelterId, needId) {
+      const list = state.needsByShelter[shelterId] || [];
+      const item = list.find(n => n.id === needId);
+      if (!item) return;
+      item.done = !item.done;
+      render();
+      toast(item.done ? 'Merci ! Don noté.' : 'Statut réinitialisé');
+    }
+
+    function deleteShelterNeed(shelterId, needId) {
+      if (!canManageShelter(shelterId)) return;
+      state.needsByShelter[shelterId] = (state.needsByShelter[shelterId] || []).filter(n => n.id !== needId);
+      render();
+      toast('Besoin retiré de la liste');
+    }
+
     function assignRole(e) {
       e.preventDefault();
       if (!isSuperAdmin()) return;
@@ -1073,13 +1122,58 @@
           </div>
         `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun rendez-vous sur ce refuge.</p>`;
       } else {
-        const needs = s.animals.filter(a => a.need);
-        main.innerHTML = needs.length ? needs.map(a => `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3">
-            <div><p class="font-bold text-sm">${a.emoji} ${a.name}</p><p class="text-xs text-slate-600 mt-0.5">${a.need}</p></div>
-            <button onclick="state.needsDone['${a.id}']=!state.needsDone['${a.id}'];render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${state.needsDone[a.id]?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-900'}">${state.needsDone[a.id]?'Noté ✓':'Proposer'}</button>
+        const needs = state.needsByShelter[s.id] || [];
+        main.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1">
+            <div class="flex items-center justify-between">
+              <h2 class="font-bold text-base">Liste des besoins du refuge</h2>
+              <span class="text-[11px] text-slate-500">${needs.length} demande${needs.length > 1 ? 's' : ''}</span>
+            </div>
+            <p class="text-xs text-slate-500">Les dons vont au stock général du refuge pour aider équitablement tous les animaux.</p>
           </div>
-        `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun besoin urgent listé.</p>`;
+
+          ${canManage ? `
+            <form onsubmit="addShelterNeed(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2 shadow-sm">
+              <p class="text-xs font-bold text-slate-900">＋ Ajouter une demande de don</p>
+              <input id="new-need-title" required placeholder="Objet ou denrée (ex. Croquettes chaton, couvertures)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              <div class="grid grid-cols-2 gap-2">
+                <select id="new-need-category" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm bg-white">
+                  <option value="Alimentation">Alimentation</option>
+                  <option value="Confort">Confort</option>
+                  <option value="Équipement">Équipement</option>
+                  <option value="Hygiène / Soins">Hygiène / Soins</option>
+                  <option value="Autre">Autre</option>
+                </select>
+                <input id="new-need-qty" placeholder="Quantité (ex. 2 sacs)" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              </div>
+              <input id="new-need-note" placeholder="Précision utile (optionnel)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              <label class="flex items-center gap-2 text-xs text-slate-700">
+                <input id="new-need-urgent" type="checkbox" class="rounded border-slate-300" />
+                Besoin urgent
+              </label>
+              <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Ajouter à la liste</button>
+            </form>
+          ` : ''}
+
+          <div class="space-y-2.5">
+            ${needs.length ? needs.map(n => `
+              <div class="bg-white border ${n.urgent ? 'border-amber-300' : 'border-slate-200'} rounded-2xl p-4 flex items-start justify-between gap-3 shadow-sm">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${n.category}</span>
+                    ${n.urgent ? `<span class="text-[10px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Urgent</span>` : ''}
+                  </div>
+                  <p class="font-bold text-sm text-slate-900">${n.title}</p>
+                  <p class="text-xs text-slate-600">Quantité : ${n.qty}${n.note ? ' • ' + n.note : ''}</p>
+                </div>
+                <div class="flex flex-col gap-1.5 shrink-0">
+                  <button onclick="toggleShelterNeedDone('${s.id}','${n.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${n.done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${n.done ? 'Noté ✓' : 'Proposer'}</button>
+                  ${canManage ? `<button onclick="deleteShelterNeed('${s.id}','${n.id}')" class="px-3 py-1 rounded-xl text-[11px] font-semibold bg-rose-50 text-rose-700">Retirer</button>` : ''}
+                </div>
+              </div>
+            `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun besoin listé pour le moment.</p>`}
+          </div>
+        `;
       }
     }
 
