@@ -686,10 +686,22 @@
 
     let _syncTimer = null;
     let _pollTimer = null;
+    let _rtChannel = null;
+    let _syncInFlight = false;
+    let _syncQueued = false;
 
-    function scheduleRemoteRefresh(delayMs = 250) {
+    function isUserTypingInApp() {
+      const active = document.activeElement;
+      if (!active) return false;
+      const tag = (active.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+
+    function scheduleRemoteRefresh(delayMs = 150) {
       clearTimeout(_syncTimer);
       _syncTimer = setTimeout(async () => {
+        if (!sb || state.screen === 'auth') return;
+
         const hasOpenModal = [
           'visit-sheet',
           'edit-animal-sheet',
@@ -698,55 +710,81 @@
           'detail-sheet'
         ].some(id => !document.getElementById(id)?.classList.contains('hidden'));
 
-        if (hasOpenModal) return;
-        await pullRemoteState();
-        render();
+        if (hasOpenModal || isUserTypingInApp()) {
+          _syncQueued = true;
+          return;
+        }
+
+        if (_syncInFlight) {
+          _syncQueued = true;
+          return;
+        }
+
+        _syncInFlight = true;
+        try {
+          await pullRemoteState();
+          render();
+        } finally {
+          _syncInFlight = false;
+          if (_syncQueued) {
+            _syncQueued = false;
+            scheduleRemoteRefresh(300);
+          }
+        }
       }, delayMs);
     }
 
     function startLiveSyncSafetyNet() {
-      if (_pollTimer) clearInterval(_pollTimer);
+      if (window._dockpetSafetyBound) return;
+      window._dockpetSafetyBound = true;
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           subscribeRealtime();
-      startLiveSyncSafetyNet();
           scheduleRemoteRefresh(100);
         }
       });
 
-      window.addEventListener('focus', () => scheduleRemoteRefresh(150));
+      window.addEventListener('focus', () => {
+        subscribeRealtime();
+        scheduleRemoteRefresh(120);
+      });
 
+      document.addEventListener('focusout', () => {
+        if (_syncQueued) scheduleRemoteRefresh(250);
+      });
+
+      if (_pollTimer) clearInterval(_pollTimer);
       _pollTimer = setInterval(() => {
-        if (document.visibilityState === 'visible' && state.screen !== 'auth') {
-          scheduleRemoteRefresh(0);
+        if (document.visibilityState !== 'visible' || state.screen === 'auth') return;
+        if (!_rtChannel || _rtChannel.state !== 'joined') {
+          subscribeRealtime();
         }
-      }, 12000);
+        scheduleRemoteRefresh(0);
+      }, 4000);
     }
 
     function subscribeRealtime() {
-      if (!sb || window._dockpetRtSubscribed) return;
-      window._dockpetRtSubscribed = true;
-      sb.channel('dockpet-live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelters' }, () => {
-          scheduleRemoteRefresh(200);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'animals' }, () => {
-          scheduleRemoteRefresh(200);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_requests' }, () => {
-          scheduleRemoteRefresh(200);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_needs' }, () => {
-          scheduleRemoteRefresh(200);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_settings' }, () => {
-          scheduleRemoteRefresh(200);
-        })
+      if (!sb) return;
+      if (_rtChannel && (_rtChannel.state === 'joined' || _rtChannel.state === 'joining')) return;
+
+      if (_rtChannel) {
+        try { sb.removeChannel(_rtChannel); } catch (_) {}
+        _rtChannel = null;
+      }
+
+      _rtChannel = sb.channel('dockpet-live-' + Math.random().toString(36).slice(2, 7))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelters' }, () => scheduleRemoteRefresh(120))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'animals' }, () => scheduleRemoteRefresh(120))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_requests' }, () => scheduleRemoteRefresh(120))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_needs' }, () => scheduleRemoteRefresh(120))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_settings' }, () => scheduleRemoteRefresh(120))
         .subscribe((status) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            window._dockpetRtSubscribed = false;
-            scheduleRemoteRefresh(1500);
+          if (status === 'SUBSCRIBED') {
+            scheduleRemoteRefresh(120);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            _rtChannel = null;
+            setTimeout(() => subscribeRealtime(), 1500);
           }
         });
     }
@@ -1842,7 +1880,7 @@
         { id: 'planning', icon: '📊', label: 'Planning' }
       ] : [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
-        { id: 'rdv', icon: '📅', label: alertBadge ? `RDV (${alertBadge})` : 'RDV' },
+        { id: 'rdv', icon: '📅', label: 'RDV' },
         { id: 'needs', icon: '🎁', label: 'Besoins' }
       ];
       nav.className = `bg-white border-t border-slate-200 px-1.5 py-1.5 grid ${canManage ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shrink-0`;
@@ -2040,6 +2078,10 @@
           </div>
         `;
       } else if (state.tab === 'rdv') {
+        const audience = canManage ? 'staff' : 'user';
+        state.alerts.forEach(a => {
+          if (a.audience === audience && (!canManage || a.shelterId === s.id)) a.read = true;
+        });
         const cfg = getShelterHoursConfig(s.id);
         const list = state.requests.filter(r => r.shelterId === s.id && (canManage || (r.requesterEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || r.requester === state.user?.name));
         main.innerHTML = `
