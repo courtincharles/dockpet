@@ -308,7 +308,39 @@
         toast(`Demande ${status.toLowerCase()}`);
       }
     }
+function renderShelterCards() {
+  const container = document.getElementById('shelter-list');
+  if (!container) return;
+  const q = state.search.trim().toLowerCase();
+  const list = SHELTERS.filter(s => !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
 
+  container.innerHTML = list.map(s => {
+    const role = roleForShelter(s.id);
+    return `
+      <button onclick="openShelter('${s.id}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm active:scale-[0.99] transition">
+        <div class="px-4 py-3 flex items-center justify-between text-white" style="background:${s.accent}">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${s.badge}</span>
+            <div>
+              <p class="font-bold text-sm leading-tight">${s.name}</p>
+              <p class="text-[11px] text-white/85">${s.city}</p>
+            </div>
+          </div>
+          <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full uppercase">${role}</span>
+        </div>
+        <div class="p-3.5 flex items-center justify-between gap-2">
+          <p class="text-xs text-slate-600">${s.tagline}</p>
+          <span class="text-xs font-semibold shrink-0" style="color:${s.accent}">Ouvrir →</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+function filterShelters(value) {
+  state.search = value;
+  renderShelterCards();
+}
     function render() {
       const headerBadge = document.getElementById('header-badge');
       const headerTitle = document.getElementById('header-title');
@@ -353,7 +385,7 @@
 
         main.innerHTML = `
           <input id="shelter-search" value="${state.search}" oninput="filterShelters(this.value)" type="search" placeholder="Rechercher (Perpignan, Toulouse...)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
-          <div class="space-y-3">
+          <div id="shelter-list" class="space-y-3">
             ${list.map(s => {
               const role = roleForShelter(s.id);
               return `
