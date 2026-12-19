@@ -114,7 +114,20 @@
         </div>
         <textarea required id="edit-animal-desc" rows="2" placeholder="Description" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
         <input id="edit-animal-tags" placeholder="Tags (séparés par virgule)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-        <input id="edit-animal-need" placeholder="Besoin urgent (optionnel)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1.5">
+          <p class="text-[11px] font-semibold text-slate-700">Compatibilité autres animaux</p>
+          <div class="flex flex-wrap gap-3">
+            <label class="flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+              <input id="edit-animal-ok-cat" type="checkbox" class="rounded border-slate-300 accent-teal-600" />
+              OK Chat
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+              <input id="edit-animal-ok-dog" type="checkbox" class="rounded border-slate-300 accent-teal-600" />
+              OK Chien
+            </label>
+          </div>
+          <p class="text-[10px] text-slate-500">Cocher les deux indique qu'il s'entend avec chats et chiens.</p>
+        </div>
         <input id="edit-animal-note" placeholder="Note interne / suivi" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
         <label class="flex items-center gap-2 text-xs text-slate-700">
           <input id="edit-animal-foster" type="checkbox" class="rounded border-slate-300" />
@@ -278,6 +291,74 @@
       cropContext: null,
       cropState: { src: '', scale: 1.15, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 }
     };
+
+    const STORAGE_KEY_SHARED_DATA = 'dockpet_shared_data_v1';
+
+    function saveSharedData() {
+      try {
+        const payload = {
+          sheltersAnimals: SHELTERS.map(sh => ({ id: sh.id, animals: sh.animals })),
+          needsByShelter: state.needsByShelter,
+          trashByShelter: state.trashByShelter,
+          pendingDeleteRequests: state.pendingDeleteRequests,
+          requests: state.requests,
+          alerts: state.alerts
+        };
+        localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payload));
+      } catch (err) {
+        // Si une photo base64 dépasse le quota localStorage, on sauvegarde sans les photos
+        try {
+          const payloadNoPhoto = {
+            sheltersAnimals: SHELTERS.map(sh => ({
+              id: sh.id,
+              animals: sh.animals.map(a => ({ ...a, photo: null }))
+            })),
+            needsByShelter: state.needsByShelter,
+            trashByShelter: state.trashByShelter,
+            pendingDeleteRequests: state.pendingDeleteRequests,
+            requests: state.requests,
+            alerts: state.alerts
+          };
+          localStorage.setItem(STORAGE_KEY_SHARED_DATA, JSON.stringify(payloadNoPhoto));
+        } catch (_) {}
+      }
+    }
+
+    function loadSharedData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SHARED_DATA);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.sheltersAnimals)) {
+          data.sheltersAnimals.forEach(saved => {
+            const target = SHELTERS.find(sh => sh.id === saved.id);
+            if (target && Array.isArray(saved.animals)) {
+              target.animals = saved.animals;
+            }
+          });
+        }
+        if (data.needsByShelter && typeof data.needsByShelter === 'object') {
+          state.needsByShelter = { ...state.needsByShelter, ...data.needsByShelter };
+        }
+        if (data.trashByShelter && typeof data.trashByShelter === 'object') {
+          state.trashByShelter = { ...state.trashByShelter, ...data.trashByShelter };
+        }
+        if (Array.isArray(data.pendingDeleteRequests)) {
+          state.pendingDeleteRequests = data.pendingDeleteRequests;
+        }
+        if (Array.isArray(data.requests)) {
+          state.requests = data.requests;
+        }
+        if (Array.isArray(data.alerts)) {
+          state.alerts = data.alerts;
+        }
+      } catch (_) {}
+    }
+
+    function resetSharedDemoData() {
+      try { localStorage.removeItem(STORAGE_KEY_SHARED_DATA); } catch (_) {}
+      location.reload();
+    }
 
     const currentShelter = () => SHELTERS.find(s => s.id === state.shelterId);
     const getUserRole = () => state.user?.role || 'user';
@@ -494,6 +575,29 @@
     })();
 
     /* --- ANNONCES + CORBEILLE (MAX 5) + CONFIRMATION BÉNÉVOLE --- */
+    function normalizeCompatTags(tags = []) {
+      return (tags || []).filter(t => !/^OK (Chat|Chien|Chats & Chiens)$/i.test(t.trim()));
+    }
+    function buildAnimalTags(tags = [], okCat = false, okDog = false) {
+      const base = normalizeCompatTags(tags);
+      if (okCat) base.push('OK Chat');
+      if (okDog) base.push('OK Chien');
+      return base;
+    }
+    function hasOkCat(a) {
+      return Boolean(a.okCat || (a.tags || []).some(t => /ok chat|chats & chiens/i.test(t)));
+    }
+    function hasOkDog(a) {
+      return Boolean(a.okDog || (a.tags || []).some(t => /ok chien|chats & chiens/i.test(t)));
+    }
+    function compatBadgeText(a) {
+      const c = hasOkCat(a), d = hasOkDog(a);
+      if (c && d) return '🐾 OK Chat & OK Chien';
+      if (c) return '🐱 OK Chat';
+      if (d) return '🐶 OK Chien';
+      return null;
+    }
+
     function addAnimalAnnouncement(e, shelterId) {
       e.preventDefault();
       const s = SHELTERS.find(x => x.id === shelterId);
@@ -502,20 +606,23 @@
       const species = document.getElementById('new-animal-species').value;
       const age = document.getElementById('new-animal-age').value.trim() || '1 an';
       const desc = document.getElementById('new-animal-desc').value.trim();
-      const needVal = (document.getElementById('new-animal-need')?.value || '').trim() || null;
+      const okCat = Boolean(document.getElementById('new-animal-ok-cat')?.checked);
+      const okDog = Boolean(document.getElementById('new-animal-ok-dog')?.checked);
       const tagsRaw = (document.getElementById('new-animal-tags')?.value || '').trim();
-      const tags = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : ['Nouveau'];
+      const rawTags = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : ['Nouveau'];
+      const tags = buildAnimalTags(rawTags, okCat, okDog);
 
       s.animals.unshift({
         id: 'a_' + Date.now(), name, species, age,
         emoji: species === 'Chat' ? '🐈' : '🐕',
-        desc, tags, need: needVal, inFoster: false,
+        desc, tags, okCat, okDog, need: null, inFoster: false,
         photo: state.draftPhotoDataUrl || null,
         note: 'Publié par ' + (state.user?.email || 'équipe')
       });
       state.draftPhotoDataUrl = null;
       state.publishOpen = false;
       pushAlert('staff', shelterId, 'Nouvelle annonce publiée : ' + name);
+      saveSharedData();
       render();
       toast('Annonce publiée');
     }
@@ -532,8 +639,9 @@
       document.getElementById('edit-animal-age').value = a.age || '';
       document.getElementById('edit-animal-emoji').value = a.emoji || '🐾';
       document.getElementById('edit-animal-desc').value = a.desc || '';
-      document.getElementById('edit-animal-tags').value = (a.tags || []).join(', ');
-      document.getElementById('edit-animal-need').value = a.need || '';
+      document.getElementById('edit-animal-tags').value = normalizeCompatTags(a.tags || []).join(', ');
+      document.getElementById('edit-animal-ok-cat').checked = hasOkCat(a);
+      document.getElementById('edit-animal-ok-dog').checked = hasOkDog(a);
       document.getElementById('edit-animal-note').value = a.note || '';
       document.getElementById('edit-animal-foster').checked = Boolean(a.inFoster);
       state.editPhotoDataUrl = a.photo || null;
@@ -555,14 +663,20 @@
       a.age = document.getElementById('edit-animal-age').value.trim() || a.age;
       a.emoji = document.getElementById('edit-animal-emoji').value.trim() || (a.species === 'Chat' ? '🐈' : '🐕');
       a.desc = document.getElementById('edit-animal-desc').value.trim() || a.desc;
-      a.tags = document.getElementById('edit-animal-tags').value.split(',').map(t => t.trim()).filter(Boolean);
-      a.need = document.getElementById('edit-animal-need').value.trim() || null;
+      const okCat = Boolean(document.getElementById('edit-animal-ok-cat')?.checked);
+      const okDog = Boolean(document.getElementById('edit-animal-ok-dog')?.checked);
+      const rawTags = document.getElementById('edit-animal-tags').value.split(',').map(t => t.trim()).filter(Boolean);
+      a.okCat = okCat;
+      a.okDog = okDog;
+      a.tags = buildAnimalTags(rawTags, okCat, okDog);
+      a.need = null;
       a.note = document.getElementById('edit-animal-note').value.trim() || a.note;
       a.inFoster = document.getElementById('edit-animal-foster').checked;
       a.photo = state.editPhotoDataUrl || null;
 
       closeAnimalEdit();
       pushAlert('staff', shelterId, 'Annonce mise à jour : ' + a.name);
+      saveSharedData();
       render();
       toast('Annonce enregistrée');
     }
@@ -588,6 +702,7 @@
       const s = SHELTERS.find(x => x.id === shelterId);
       if (s) s.animals.unshift(cleanAnimal);
       pushAlert('staff', shelterId, 'Annonce restaurée depuis la corbeille : ' + cleanAnimal.name);
+      saveSharedData();
       render();
       toast('Annonce remise dans la vitrine');
     }
@@ -616,6 +731,7 @@
       s.animals = s.animals.filter(x => x.id !== animalId);
       pushToTrash(shelterId, animal);
       pushAlert('staff', shelterId, `Annonce déplacée dans la corbeille : ${animal.name}`);
+      saveSharedData();
       render();
       toast('Déplacé dans la corbeille (max 5)');
     }
@@ -662,6 +778,7 @@
       if (fromIdx === -1 || toIdx === -1) return;
       const [moved] = s.animals.splice(fromIdx, 1);
       s.animals.splice(toIdx, 0, moved);
+      saveSharedData();
       render();
       toast('Ordre des annonces mis à jour');
     }
@@ -693,6 +810,7 @@
         title, category, qty, note, urgent, done: false
       });
       pushAlert('staff', shelterId, 'Nouveau besoin ajouté : ' + title);
+      saveSharedData();
       render();
       toast('Besoin ajouté à la liste');
     }
@@ -702,6 +820,7 @@
       const item = list.find(n => n.id === needId);
       if (!item) return;
       item.done = !item.done;
+      saveSharedData();
       render();
       toast(item.done ? 'Merci ! Don noté.' : 'Statut réinitialisé');
     }
@@ -709,6 +828,7 @@
     function deleteShelterNeed(shelterId, needId) {
       if (!canManageShelter(shelterId)) return;
       state.needsByShelter[shelterId] = (state.needsByShelter[shelterId] || []).filter(n => n.id !== needId);
+      saveSharedData();
       render();
       toast('Besoin retiré de la liste');
     }
@@ -755,6 +875,7 @@
       req.pendingChange = null;
       req.history.push('Admin : ' + decision + ' (' + req.slot + ')');
       pushAlert('user', req.shelterId, 'RDV ' + req.animalName + ' : ' + decision + ' (' + req.slot + ')');
+      saveSharedData();
       render();
       toast('RDV ' + decision.toLowerCase());
     }
@@ -844,7 +965,7 @@
           <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-sm">
             <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">Multi-refuges</span>
             <h2 class="text-xl font-bold mt-2">${isSignup ? 'Créer un compte Dock&Pet' : 'Connexion Dock&Pet'}</h2>
-            <p class="text-xs text-emerald-50 mt-1">${isSignup ? 'Inscription utilisateur.' : 'Connecte-toi avec ton e-mail et ton mot de passe.'}</p>
+            <p class="text-xs text-emerald-50 mt-1">${isSignup ? 'Inscription utilisateur.' : 'Connecte-toi avec ton e-mail et ton mot de passe. Les annonces publiées sont partagées localement sur ce navigateur.'}</p>
           </div>
           ${isSignup ? `
             <form onsubmit="signupAccount(event)" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
@@ -959,7 +1080,13 @@
       nav.innerHTML = tabs.map(t => `<button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${state.tab===t.id?'text-white':'text-slate-600'}" style="${state.tab===t.id?`background:${s.accent}`:''}"><span>${t.icon}</span><span>${t.label}</span></button>`).join('');
 
       if (state.tab === 'animals') {
-        const filtered = s.animals.filter(a => state.filter === 'all' ? true : state.filter === 'need' ? Boolean(a.need) : a.species === state.filter);
+        const filtered = s.animals.filter(a => {
+          if (state.filter === 'all') return true;
+          if (state.filter === 'ok_cat') return hasOkCat(a);
+          if (state.filter === 'ok_dog') return hasOkDog(a);
+          if (state.filter === 'ok_both') return hasOkCat(a) && hasOkDog(a);
+          return a.species === state.filter;
+        });
         const trashItems = (state.trashByShelter[s.id] || []).slice(0, 5);
         const pendingDeletes = state.pendingDeleteRequests.filter(d => d.shelterId === s.id);
 
@@ -992,7 +1119,20 @@
                     <input id="new-animal-tags" placeholder="Tags (ex. Calme, OK)" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
                   </div>
                   <input id="new-animal-desc" required placeholder="Description complète" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
-                  <input id="new-animal-need" placeholder="Besoin urgent (optionnel)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+                  <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1">
+                    <p class="text-[11px] font-semibold text-slate-700">Entente avec les autres animaux</p>
+                    <div class="flex flex-wrap gap-4">
+                      <label class="flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+                        <input id="new-animal-ok-cat" type="checkbox" class="rounded border-slate-300 accent-teal-600" />
+                        OK Chat
+                      </label>
+                      <label class="flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+                        <input id="new-animal-ok-dog" type="checkbox" class="rounded border-slate-300 accent-teal-600" />
+                        OK Chien
+                      </label>
+                    </div>
+                    <p class="text-[10px] text-slate-500">Cocher les deux = compatible chat et chien.</p>
+                  </div>
                   <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1.5">
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-semibold text-slate-700">Photo (avec recadrage)</span>
@@ -1046,7 +1186,7 @@
               <span class="text-[11px] text-slate-500">${filtered.length} dispo</span>
             </div>
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-              ${[['all','Tous'],['Chien','🐶 Chiens'],['Chat','🐱 Chats'],['need','⚡ Urgents']].map(([k,lbl]) => `<button onclick="state.filter='${k}';render()" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${state.filter===k?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">${lbl}</button>`).join('')}
+              ${[['all','Tous'],['Chien','🐶 Chiens'],['Chat','🐱 Chats'],['ok_cat','OK Chat'],['ok_dog','OK Chien'],['ok_both','OK Les deux']].map(([k,lbl]) => `<button onclick="state.filter='${k}';render()" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${state.filter===k?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">${lbl}</button>`).join('')}
             </div>
           </div>
 
@@ -1079,6 +1219,7 @@
                       ${canManage ? `<span class="text-[11px] text-slate-400 cursor-grab select-none">⋮⋮ Glisser</span>` : ''}
                     </div>
                     <p class="text-xs text-slate-600 mt-0.5">${a.desc}</p>
+                    ${compatBadgeText(a) ? `<div class="mt-2 flex flex-wrap gap-1.5"><span class="text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-0.5 rounded-full">${compatBadgeText(a)}</span></div>` : ''}
                   </div>
                   ${canManage ? `
                     <div class="grid grid-cols-3 gap-1.5">
@@ -1188,7 +1329,7 @@
         <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
           <p class="text-sm text-slate-700">${a.desc}</p>
           <div class="flex flex-wrap gap-1.5">${(a.tags||[]).map(t=>`<span class="text-xs bg-slate-100 px-2.5 py-1 rounded-lg">${t}</span>`).join('')}</div>
-          ${a.need ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-xl">🎁 <strong>Coup de pouce :</strong> ${a.need}</div>` : ''}
+          ${compatBadgeText(a) ? `<div class="text-xs bg-teal-50 border border-teal-200 text-teal-900 px-3 py-2 rounded-xl">🐾 <strong>Entente :</strong> ${compatBadgeText(a)}</div>` : ''}
         </div>
       `;
       document.getElementById('detail-footer').innerHTML = `<button onclick="closeDetail();openVisit('${a.id}')" class="w-full py-3 rounded-xl text-white font-semibold text-sm" style="background:${s.accent}">Demander une visite</button>`;
@@ -1212,6 +1353,7 @@
       const slot = document.getElementById('visit-slot').value;
       state.requests.unshift({ id: Date.now(), shelterId: s.id, animalId: a.id, animalName: a.name, requester, requesterEmail: state.user?.email||'', slot, status: 'En attente', pendingChange: null, history: ['Demande envoyée ('+slot+')'] });
       pushAlert('staff', s.id, `Nouvelle demande RDV pour ${a.name} (${requester})`);
+      saveSharedData();
       e.target.reset(); closeVisit(); state.tab = 'rdv'; render(); toast('Demande envoyée');
     }
 
@@ -1227,6 +1369,7 @@
     }
 
     (async function init() {
+      loadSharedData();
       if (!sb) return render();
       let restored = false;
       sb.auth.onAuthStateChange(async (event, nextSession) => {
