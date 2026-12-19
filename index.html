@@ -2,12 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Dock&Pet — Mobile</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    input, select, textarea { font-size: 16px !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @media (min-width: 640px) {
@@ -924,7 +925,17 @@
       document.getElementById('visit-sheet').classList.remove('hidden');
     }
 
+    function resetMobileZoom() {
+      try {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      } catch (_) {}
+    }
+
     function closeVisit() {
+      resetMobileZoom();
       document.getElementById('visit-sheet').classList.add('hidden');
     }
 
@@ -941,6 +952,7 @@
         slot: document.getElementById('visit-slot').value,
         status: 'En attente'
       });
+      resetMobileZoom();
       e.target.reset();
       closeVisit();
       state.tab = isAdminHere() ? 'admin' : 'requests';
