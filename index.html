@@ -794,7 +794,7 @@
           'detail-sheet'
         ].some(id => !document.getElementById(id)?.classList.contains('hidden'));
 
-        if (hasOpenModal || isUserTypingInApp()) {
+        if (hasOpenModal || isUserTypingInApp() || (state.screen === 'superadmin' && localStorage.getItem('dockpet_create_shelter_draft_v1'))) {
           _syncQueued = true;
           return;
         }
@@ -1016,6 +1016,61 @@
     }
 
     /* --- CRÉATION DE REFUGE (SUPER-ADMIN) --- */
+    const SHELTER_DRAFT_KEY = 'dockpet_create_shelter_draft_v1';
+    const SHELTER_DRAFT_FIELDS = [
+      'new-sh-name', 'new-sh-city', 'new-sh-postal', 'new-sh-address',
+      'new-sh-lat', 'new-sh-lng', 'new-sh-phone', 'new-sh-email',
+      'new-sh-website', 'new-sh-tagline', 'new-sh-desc', 'new-sh-rule',
+      'new-sh-badge', 'new-sh-accent'
+    ];
+    function saveShelterDraft() {
+      if (state.screen !== 'superadmin') return;
+      try {
+        const draft = {};
+        let hasValue = false;
+        SHELTER_DRAFT_FIELDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          draft[id] = el.value;
+          if (id !== 'new-sh-badge' && id !== 'new-sh-accent' && el.value.trim()) hasValue = true;
+        });
+        if (hasValue) {
+          localStorage.setItem(SHELTER_DRAFT_KEY, JSON.stringify(draft));
+        } else {
+          localStorage.removeItem(SHELTER_DRAFT_KEY);
+        }
+      } catch (_) {}
+    }
+    function restoreShelterDraft() {
+      try {
+        const raw = localStorage.getItem(SHELTER_DRAFT_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft !== 'object') return;
+        SHELTER_DRAFT_FIELDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (el && typeof draft[id] === 'string') el.value = draft[id];
+        });
+      } catch (_) {}
+    }
+    function clearShelterDraft() {
+      try { localStorage.removeItem(SHELTER_DRAFT_KEY); } catch (_) {}
+    }
+    (function bindShelterDraftListeners() {
+      if (window._dockpetDraftBound) return;
+      window._dockpetDraftBound = true;
+      document.addEventListener('input', (e) => {
+        if (e.target && SHELTER_DRAFT_FIELDS.includes(e.target.id)) saveShelterDraft();
+      });
+      document.addEventListener('change', (e) => {
+        if (e.target && SHELTER_DRAFT_FIELDS.includes(e.target.id)) saveShelterDraft();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') saveShelterDraft();
+      });
+      window.addEventListener('pagehide', saveShelterDraft);
+    })();
+
     function slugifyShelterName(name) {
       return (name || 'refuge')
         .toLowerCase()
@@ -1075,6 +1130,7 @@
       ensureShelterBuckets(id);
       saveSharedData();
       await syncShelterMetaRow(newShelter);
+      clearShelterDraft();
       e.target.reset();
       render();
       toast(`Refuge « ${name} » créé`);
@@ -1938,6 +1994,7 @@
             ${state.roleAssignments.map(r => `<div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2"><span class="font-medium truncate">${r.email}</span><span class="text-slate-500">${r.role}${r.shelterId?' • '+r.shelterId:''}</span></div>`).join('')}
           </section>
         `;
+        restoreShelterDraft();
         return;
       }
 
@@ -2915,7 +2972,7 @@
         if (nextSession?.user && ['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED'].includes(event)) {
           restored = true;
           await pullRemoteState();
-          await hydrateUser(nextSession.user, event === 'INITIAL_SESSION');
+          await hydrateUser(nextSession.user, event === 'INITIAL_SESSION' && !localStorage.getItem('dockpet_create_shelter_draft_v1'));
         }
       });
       const { data: { session } } = await sb.auth.getSession();
