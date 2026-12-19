@@ -1803,7 +1803,7 @@
       ] : [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
         { id: 'rdv', icon: '📅', label: alertBadge ? `RDV (${alertBadge})` : 'RDV' },
-        { id: 'needs', icon: '🎁', label: 'Besoins' }
+        { id: 'needs', icon: '🎁', label: 'DONS' }
       ];
       nav.className = `bg-white border-t border-slate-200 px-1.5 py-1.5 grid ${canManage ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shrink-0`;
       nav.innerHTML = tabs.map(t => `<button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${state.tab===t.id?'text-white':'text-slate-600'}" style="${state.tab===t.id?`background:${s.accent}`:''}"><span>${t.icon}</span><span>${t.label}</span></button>`).join('');
