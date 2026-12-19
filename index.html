@@ -223,6 +223,22 @@
           <input id="edit-shelter-badge" placeholder="Emoji (ex. 🐾)" maxlength="4" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
           <input id="edit-shelter-accent" type="color" value="#0d9488" class="w-full h-10 border border-slate-300 rounded-xl px-1 py-1 bg-white" />
         </div>
+        <div class="border border-slate-200 rounded-2xl p-3 space-y-2 bg-emerald-50/40">
+          <p class="text-xs font-bold text-slate-900">Horaires d'ouverture (proposés aux visiteurs)</p>
+          <p class="text-[10px] text-slate-500">Cochez les jours et définissez les heures d'ouverture. Ces créneaux seront automatiquement proposés lors des demandes de visite.</p>
+          <div id="edit-shelter-days-grid" class="flex flex-wrap gap-1.5"></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-slate-500 block">Heure début</label>
+              <input id="edit-shelter-hour-start" type="number" min="6" max="20" value="14" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm bg-white" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-500 block">Heure fin</label>
+              <input id="edit-shelter-hour-end" type="number" min="7" max="22" value="18" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm bg-white" />
+            </div>
+          </div>
+          <input id="edit-shelter-hour-note" placeholder="Consigne horaires (ex. Sur RDV uniquement)" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs bg-white" />
+        </div>
         <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 text-white font-semibold text-sm">Enregistrer le profil du refuge</button>
       </form>
     </div>
@@ -976,6 +992,19 @@
       document.getElementById('edit-shelter-accent').value = s.accent || '#0d9488';
       state.editShelterPhotoDataUrl = s.photo || null;
       renderShelterPhotoPreview();
+      const cfg = getShelterHoursConfig(s.id) || { days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], startHour: 14, endHour: 18, note: '' };
+      const daysGrid = document.getElementById('edit-shelter-days-grid');
+      if (daysGrid) {
+        daysGrid.innerHTML = ALL_DAYS.map(d => `
+          <label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] cursor-pointer">
+            <input id="esh-day-${d}" type="checkbox" ${cfg.days.includes(d) ? 'checked' : ''} class="accent-teal-600" />
+            <span>${d}</span>
+          </label>
+        `).join('');
+      }
+      document.getElementById('edit-shelter-hour-start').value = cfg.startHour ?? 14;
+      document.getElementById('edit-shelter-hour-end').value = cfg.endHour ?? 18;
+      document.getElementById('edit-shelter-hour-note').value = cfg.note || '';
       document.getElementById('edit-shelter-sheet').classList.remove('hidden');
     }
     function closeShelterEdit() {
@@ -1014,8 +1043,19 @@
       s.badge = rawBadge ? rawBadge.slice(0, 4) : '🐾';
       s.accent = document.getElementById('edit-shelter-accent').value || '#0d9488';
       s.photo = state.editShelterPhotoDataUrl || null;
+      const days = ALL_DAYS.filter(d => document.getElementById('esh-day-' + d)?.checked);
+      const startHour = parseInt(document.getElementById('edit-shelter-hour-start')?.value, 10) || 14;
+      const endHour = parseInt(document.getElementById('edit-shelter-hour-end')?.value, 10) || 18;
+      const hourNote = (document.getElementById('edit-shelter-hour-note')?.value || '').trim();
+      state.openingHoursByShelter[s.id] = {
+        days: days.length ? days : ['Sam'],
+        startHour: Math.max(6, Math.min(20, startHour)),
+        endHour: Math.max(startHour + 1, Math.min(22, endHour)),
+        note: hourNote
+      };
       saveSharedData();
       await syncShelterMetaRow(s);
+      await syncOpeningHoursRow(s.id);
       closeShelterEdit();
       render();
       toast('Profil du refuge mis à jour');
@@ -1798,7 +1838,11 @@
                 ${s.phone ? `<p>📞 <strong>Tél. :</strong> ${s.phone}</p>` : ''}
                 ${s.email ? `<p>✉️ <strong>E-mail :</strong> ${s.email}</p>` : ''}
                 ${s.website ? `<p>🔗 <a href="${s.website}" target="_blank" rel="noopener" class="text-teal-700 underline font-semibold">${s.website}</a></p>` : ''}
-                ${s.visitRule ? `<p class="text-[11px] text-slate-500">🕒 ${s.visitRule}</p>` : ''}
+                ${(() => {
+                  const h = getShelterHoursConfig(s.id);
+                  return h ? `<p class="text-[11px] text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-2 py-1">🕒 <strong>Horaires :</strong> ${h.days.join(', ')} • ${h.startHour}h–${h.endHour}h${h.note ? ' — ' + h.note : ''}</p>` : '';
+                })()}
+                ${s.visitRule ? `<p class="text-[11px] text-slate-500">ℹ️ ${s.visitRule}</p>` : ''}
                 ${shelterAdmin ? `<button type="button" onclick="openShelterEdit('${s.id}')" class="mt-2 w-full py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">✏️ Modifier le profil du refuge</button>` : ''}
               </div>
             ` : ''}
