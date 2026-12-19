@@ -836,6 +836,14 @@
       const idx = SHELTERS.findIndex(sh => sh.id === shelterId);
       if (idx !== -1) SHELTERS.splice(idx, 1);
       saveSharedData();
+       if (sb) {
+    const { error } = await sb
+      .from('shelter_settings')
+      .delete()
+      .eq('shelter_id', 'meta__' + shelterId);
+
+    if (error) console.error('Delete shelter meta:', error);
+  }
       render();
       toast('Espace refuge supprimé');
     }
