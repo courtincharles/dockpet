@@ -2511,7 +2511,7 @@
       render();
       toast('Besoin mis à jour');
     }
-    function 
+    function loadDonationsCache() {
       try {
         const raw = localStorage.getItem('dockpet_donations_v1');
         if (raw) state.donationsByShelter = JSON.parse(raw) || {};
