@@ -187,13 +187,13 @@
       </form>
     </div>
 
-    <!-- MODALE ÉDITION PROFIL REFUGE (PHOTO + DESCRIPTION) -->
+    <!-- MODALE ÉDITION PROFIL REFUGE (PHOTO + DESCRIPTION + LIEN PAIEMENT) -->
     <div id="edit-shelter-sheet" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-900/55 flex items-end">
       <form onsubmit="saveShelterProfile(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-2.5 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div class="flex items-center justify-between">
           <div>
             <h3 id="edit-shelter-title" class="font-bold text-base">Modifier le profil du refuge</h3>
-            <p class="text-[11px] text-slate-500">Photo de bannière/profil recadrée et description publique</p>
+            <p class="text-[11px] text-slate-500">Photo de bannière/profil recadrée, description et lien de don direct</p>
           </div>
           <button type="button" onclick="closeShelterEdit()" class="text-slate-400 text-xl leading-none">&times;</button>
         </div>
@@ -218,6 +218,11 @@
         </div>
         <input id="edit-shelter-address" placeholder="Adresse complète" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
         <input id="edit-shelter-website" type="url" placeholder="Site web (https://...)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        <div class="border border-emerald-200 bg-emerald-50/50 rounded-2xl p-3 space-y-1.5">
+          <label class="text-[11px] font-bold text-emerald-950 block">Lien de paiement direct association (dons d'argent)</label>
+          <input id="edit-shelter-donation-url" type="url" placeholder="https://www.helloasso.com/... ou lien Wero / don" class="w-full border border-emerald-300 rounded-xl px-3 py-2 text-sm bg-white" />
+          <input id="edit-shelter-payment-label" placeholder="Libellé appli (ex. Wero / HelloAsso / SEPA)" class="w-full border border-emerald-200 rounded-xl px-3 py-1.5 text-xs bg-white" />
+        </div>
         <input id="edit-shelter-rule" placeholder="Règle de visite (ex. Sur RDV uniquement)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
         <div class="grid grid-cols-2 gap-2">
           <input id="edit-shelter-badge" placeholder="Emoji (ex. 🐾)" maxlength="4" class="border border-slate-300 rounded-xl px-3 py-2 text-sm" />
@@ -269,13 +274,13 @@
       </div>
     </div>
 
-    <!-- TOAST -->
+    <!-- MODALE DONS -->
     <div id="donation-sheet" class="hidden fixed inset-0 z-50 sm:absolute bg-slate-900/60 flex items-end">
       <form onsubmit="submitDonationProposal(event)" class="bg-white w-full rounded-t-3xl p-5 space-y-2.5 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="font-bold text-base">Proposer un don au refuge</h3>
-            <p class="text-[11px] text-slate-500">Don financier (type Wero/virement) ou dépôt matériel sur place</p>
+            <p class="text-[11px] text-slate-500">Don financier (lancement direct appli/lien association) ou dépôt matériel</p>
           </div>
           <button type="button" onclick="closeDonationModal()" class="text-slate-400 text-xl leading-none">&times;</button>
         </div>
@@ -293,16 +298,16 @@
         </div>
 
         <div id="don-money-box" class="border border-emerald-200 bg-emerald-50/60 rounded-2xl p-3 space-y-2">
-          <p class="text-xs font-bold text-emerald-950">Don financier (Wero / virement instantané)</p>
+          <p class="text-xs font-bold text-emerald-950">Don financier direct (sans validation du refuge)</p>
           <div class="grid grid-cols-2 gap-2">
             <input id="don-amount" type="number" min="1" step="0.5" placeholder="Montant (€)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
             <select id="don-payment-method" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
-              <option value="Wero (simulation)">Wero (paiement direct)</option>
+              <option value="Wero (appli directe)">Wero (appli directe)</option>
               <option value="Virement instantané">Virement instantané</option>
-              <option value="Carte / Lien refuge">Lien don en ligne</option>
+              <option value="Lien association">Lien association</option>
             </select>
           </div>
-          <p class="text-[10px] text-emerald-900/80">Astuce : pour un vrai encaissement sans commission lourde, reliez un lien Wero/SEPA ou Stripe Checkout côté refuge.</p>
+          <p id="don-association-hint" class="text-[10px] text-emerald-900/90">Ouvre directement l'application ou la page de paiement de l'association affiliée.</p>
         </div>
 
         <div id="don-material-box" class="hidden border border-slate-200 bg-slate-50 rounded-2xl p-3 space-y-2">
@@ -336,7 +341,7 @@
           </div>
         </div>
 
-        <button id="don-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-teal-700 text-white text-sm font-semibold">Envoyer la proposition de don</button>
+        <button id="don-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-teal-700 text-white text-sm font-semibold">Lancer le paiement association</button>
       </form>
     </div>
 
@@ -378,7 +383,8 @@
       {
         id: 'perpignan', slug: 'perpignan', name: 'Refuge de Perpignan', city: 'Perpignan • 66', postal: '66000',
         address: 'Avenue de la Côte Vermeille, 66000 Perpignan', phone: '04 68 00 00 00', email: 'contact@refuge-perpignan.fr',
-        website: 'https://www.refuge-perpignan.fr', description: 'Refuge local engagé dans le sauvetage, les familles d’accueil et l’adoption responsable dans les Pyrénées-Orientales.',
+        website: 'https://www.refuge-perpignan.fr', donationUrl: '', paymentAppLabel: 'Wero / Association',
+        description: 'Refuge local engagé dans le sauvetage, les familles d’accueil et l’adoption responsable dans les Pyrénées-Orientales.',
         lat: 42.6887, lng: 2.8948, distanceKm: 12, travelMin: 18, accent: '#059669', badge: '🏛️',
         bannerGradient: 'from-emerald-100 via-teal-50 to-amber-50',
         tagline: 'Adoptions locales, familles d’accueil & coups de pouce',
@@ -388,7 +394,8 @@
       {
         id: 'toulouse', slug: 'toulouse', name: 'Refuge de Toulouse', city: 'Toulouse • 31', postal: '31000',
         address: 'Route d’Albi, 31000 Toulouse', phone: '05 61 00 00 00', email: 'contact@refuge-toulouse.fr',
-        website: 'https://www.refuge-toulouse.fr', description: 'Structure d’accueil et d’accompagnement à l’adoption en Haute-Garonne.',
+        website: 'https://www.refuge-toulouse.fr', donationUrl: '', paymentAppLabel: 'Wero / Association',
+        description: 'Structure d’accueil et d’accompagnement à l’adoption en Haute-Garonne.',
         lat: 43.6047, lng: 1.4442, distanceKm: 205, travelMin: 125, accent: '#2563eb', badge: '🐾',
         bannerGradient: 'from-sky-100 via-blue-50 to-amber-50',
         tagline: 'Parcours d’adoption accompagné en Occitanie',
@@ -398,7 +405,8 @@
       {
         id: 'montpellier', slug: 'montpellier', name: 'Refuge de Montpellier', city: 'Montpellier • 34', postal: '34000',
         address: 'Chemin des Refuges, 34000 Montpellier', phone: '04 67 00 00 00', email: 'contact@refuge-montpellier.fr',
-        website: 'https://www.refuge-montpellier.fr', description: 'Accueil temporaire, réhabilitation et rencontres encadrées dans l’Hérault.',
+        website: 'https://www.refuge-montpellier.fr', donationUrl: '', paymentAppLabel: 'Wero / Association',
+        description: 'Accueil temporaire, réhabilitation et rencontres encadrées dans l’Hérault.',
         lat: 43.6108, lng: 3.8767, distanceKm: 155, travelMin: 95, accent: '#d97706', badge: '☀️',
         bannerGradient: 'from-amber-100 via-orange-50 to-emerald-50',
         tagline: 'Accueil temporaire et rencontres encadrées',
@@ -488,8 +496,8 @@
         if (Array.isArray(data.pendingDeleteRequests)) state.pendingDeleteRequests = data.pendingDeleteRequests;
         if (Array.isArray(data.requests)) state.requests = data.requests;
         if (Array.isArray(data.alerts)) state.alerts = data.alerts;
-        if (data.openingHoursByShelter) state.openingHoursByShelter = { ...data.openingHoursByShelter };
-        if (data.householdProfiles) state.householdProfiles = { ...data.householdProfiles };
+        if (data.openingHoursByShelter) state.openingHoursByShelter = { ...state.openingHoursByShelter };
+        if (data.householdProfiles) state.householdProfiles = { ...state.householdProfiles };
         if (Array.isArray(data.roleAssignments) && data.roleAssignments.length) state.roleAssignments = data.roleAssignments;
       } catch (_) {}
     }
@@ -1058,6 +1066,8 @@
         phone,
         email,
         website,
+        donationUrl: '',
+        paymentAppLabel: 'Wero / Association',
         description,
         lat,
         lng,
@@ -1149,6 +1159,8 @@
       document.getElementById('edit-shelter-email').value = s.email || '';
       document.getElementById('edit-shelter-address').value = s.address || '';
       document.getElementById('edit-shelter-website').value = s.website || '';
+      document.getElementById('edit-shelter-donation-url').value = s.donationUrl || '';
+      document.getElementById('edit-shelter-payment-label').value = s.paymentAppLabel || 'Wero / Association';
       document.getElementById('edit-shelter-rule').value = s.visitRule || '';
       document.getElementById('edit-shelter-badge').value = (s.badge && s.badge.length <= 4) ? s.badge : '🐾';
       document.getElementById('edit-shelter-accent').value = s.accent || '#0d9488';
@@ -1200,6 +1212,8 @@
       s.email = document.getElementById('edit-shelter-email').value.trim();
       s.address = document.getElementById('edit-shelter-address').value.trim();
       s.website = document.getElementById('edit-shelter-website').value.trim();
+      s.donationUrl = (document.getElementById('edit-shelter-donation-url')?.value || '').trim();
+      s.paymentAppLabel = (document.getElementById('edit-shelter-payment-label')?.value || '').trim() || 'Wero / Association';
       s.visitRule = document.getElementById('edit-shelter-rule').value.trim();
       const rawBadge = document.getElementById('edit-shelter-badge').value.trim();
       s.badge = rawBadge ? rawBadge.slice(0, 4) : '🐾';
@@ -2000,6 +2014,7 @@
                 ${s.phone ? `<p>📞 <strong>Tél. :</strong> ${s.phone}</p>` : ''}
                 ${s.email ? `<p>✉️ <strong>E-mail :</strong> ${s.email}</p>` : ''}
                 ${s.website ? `<p>🔗 <a href="${s.website}" target="_blank" rel="noopener" class="text-teal-700 underline font-semibold">${s.website}</a></p>` : ''}
+                ${s.donationUrl ? `<p>💶 <a href="${s.donationUrl}" target="_blank" rel="noopener" class="text-emerald-700 underline font-semibold">Don direct (${s.paymentAppLabel || 'Association'})</a></p>` : ''}
                 ${(() => {
                   const h = getShelterHoursConfig(s.id);
                   return h ? `<p class="text-[11px] text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-2 py-1">🕒 <strong>Horaires :</strong> ${h.days.join(', ')} • ${h.startHour}h–${h.endHour}h${h.note ? ' — ' + h.note : ''}</p>` : '';
@@ -2255,14 +2270,14 @@
       } else {
         const donations = getShelterDonations(s.id);
         const visibleDonations = canManage
-          ? donations
+          ? donations.filter(d => d.kind !== 'money')
           : donations.filter(d => (d.donorEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || d.donorName === state.user?.name);
         main.innerHTML = `
           <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <h2 class="font-bold text-base">Dons & dépôts sur place</h2>
-                <p class="text-xs text-slate-500">Don financier (Wero / virement) ou proposition de dépôt matériel avec photo et créneau indicatif.</p>
+                <p class="text-xs text-slate-500">Don financier direct vers l'association (sans validation refuge) ou dépôt matériel à valider.</p>
               </div>
               <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${visibleDonations.length}</span>
             </div>
@@ -2271,11 +2286,14 @@
 
           <div class="space-y-2.5">
             ${visibleDonations.length ? visibleDonations.map(d => {
+              const isMoney = d.kind === 'money';
               const badge =
-                d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
+                isMoney ? 'bg-sky-100 text-sky-800'
+                : d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
                 : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800'
                 : 'bg-amber-100 text-amber-900';
-              const kindLabel = d.kind === 'money' ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
+              const kindLabel = isMoney ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
+              const canReviewMaterial = canManage && !isMoney && d.status === 'En attente';
               return `
                 <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
                   <div class="flex items-start justify-between gap-2">
@@ -2284,12 +2302,12 @@
                       <p class="font-bold text-sm text-slate-900">${d.summary}</p>
                       <p class="text-[11px] text-slate-500">Par ${d.donorName} (${d.donorContact || d.donorEmail || 'contact'})</p>
                     </div>
-                    <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${d.status}</span>
+                    <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${isMoney ? 'Paiement lancé' : d.status}</span>
                   </div>
                   ${d.dropSlot ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">🕒 Passage indicatif : <strong>${d.dropSlot}</strong></p>` : ''}
                   ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-36 object-cover rounded-xl border border-slate-200" />` : ''}
-                  ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border rounded-xl p-2.5">💬 Réponse refuge : ${d.reviewReason}</p>` : ''}
-                  ${canManage && d.status === 'En attente' ? `
+                  ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-sky-50 border-sky-200 text-sky-900'} border rounded-xl p-2.5">💬 ${d.reviewReason}</p>` : ''}
+                  ${canReviewMaterial ? `
                     <div class="grid grid-cols-2 gap-2 pt-1">
                       <button type="button" onclick="reviewDonation('${s.id}','${d.id}', true)" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Accepter</button>
                       <button type="button" onclick="reviewDonation('${s.id}','${d.id}', false)" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">✕ Refuser (motif)</button>
@@ -2390,7 +2408,7 @@
 
       document.getElementById('visit-sheet').classList.remove('hidden');
     }
-    /* --- DONS (ARGENT / ALIMENTAIRE / UTILITAIRE + VALIDATION REFUS) --- */
+    /* --- DONS (ARGENT DIRECT ASSOCIATION / ALIMENTAIRE / UTILITAIRE) --- */
     let _donationPhotoDataUrl = null;
     function getShelterDonations(shelterId) {
       if (!state.donationsByShelter) state.donationsByShelter = {};
@@ -2398,12 +2416,21 @@
       return state.donationsByShelter[shelterId];
     }
     function openDonationModal(shelterId) {
-      state.donationShelterId = shelterId || state.shelterId;
+      const targetId = shelterId || state.shelterId;
+      state.donationShelterId = targetId;
+      const shelter = SHELTERS.find(x => x.id === targetId);
       _donationPhotoDataUrl = null;
       const p = document.getElementById('don-photo-preview');
       if (p) p.innerHTML = 'Aucune photo';
       if (state.user?.name) document.getElementById('don-donor-name').value = state.user.name;
       if (state.user?.email) document.getElementById('don-donor-contact').value = state.user.email;
+      const hint = document.getElementById('don-association-hint');
+      if (hint) {
+        const payLabel = (shelter && shelter.paymentAppLabel) || 'association affiliée';
+        hint.textContent = (shelter && shelter.donationUrl)
+          ? `Lance directement ${payLabel} vers le compte de l'association.`
+          : `Aucun lien configuré pour ce refuge (éditable dans le profil refuge).`;
+      }
       setDonationKind('money');
       document.getElementById('donation-sheet').classList.remove('hidden');
     }
@@ -2429,7 +2456,7 @@
           : 'Ex. 4 couvertures polaires, laisses, gamelles inox...';
       }
       const btn = document.getElementById('don-submit-btn');
-      if (btn) btn.textContent = isMoney ? 'Valider le don financier' : 'Envoyer la proposition de dépôt';
+      if (btn) btn.textContent = isMoney ? 'Lancer le paiement association' : 'Envoyer la proposition de dépôt';
     }
     function handleDonationPhoto(e) {
       const file = e.target.files && e.target.files[0];
@@ -2464,24 +2491,52 @@
       const donorContact = document.getElementById('don-donor-contact').value.trim();
       if (!donorName || !donorContact) return;
 
-      let summary = '';
-      let dropSlot = '';
-      let status = 'En attente';
-
       if (kind === 'money') {
         const amount = parseFloat(document.getElementById('don-amount').value);
         const method = document.getElementById('don-payment-method').value;
         if (!amount || amount <= 0) return toast('Indiquez un montant valide');
-        summary = `${amount.toFixed(2)} € via ${method}`;
-        status = 'Accepté';
-      } else {
-        const itemsDesc = document.getElementById('don-items-desc').value.trim();
-        if (!itemsDesc) return toast('Décrivez ce que vous apportez');
-        const day = document.getElementById('don-drop-day').value;
-        const time = document.getElementById('don-drop-time').value || '15:00';
-        summary = itemsDesc;
-        dropSlot = `${day} à ${time}`;
+
+        const shelter = SHELTERS.find(x => x.id === shelterId);
+        const rawUrl = (shelter && shelter.donationUrl) ? shelter.donationUrl.trim() : '';
+        let opened = false;
+        if (rawUrl && /^https?:\/\//i.test(rawUrl)) {
+          const sep = rawUrl.includes('?') ? '&' : '?';
+          const targetUrl = `${rawUrl}${sep}amount=${encodeURIComponent(amount.toFixed(2))}`;
+          window.open(targetUrl, '_blank', 'noopener,noreferrer');
+          opened = true;
+        } else {
+          toast('Lien association non configuré sur ce refuge');
+        }
+
+        const list = getShelterDonations(shelterId);
+        list.unshift({
+          id: 'don_' + Date.now(),
+          shelterId,
+          kind: 'money',
+          summary: `${amount.toFixed(2)} € via ${method}`,
+          dropSlot: '',
+          photo: null,
+          donorName,
+          donorContact,
+          donorEmail: (state.user?.email || donorContact || '').toLowerCase(),
+          status: 'Redirigé',
+          reviewReason: opened
+            ? `Paiement lancé vers ${shelter.paymentAppLabel || "l'association affiliée"} (sans validation refuge)`
+            : 'Lien de paiement association à renseigner dans le profil du refuge',
+          createdAt: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        });
+        saveDonationsCache();
+        closeDonationModal();
+        render();
+        return;
       }
+
+      const itemsDesc = document.getElementById('don-items-desc').value.trim();
+      if (!itemsDesc) return toast('Décrivez ce que vous apportez');
+      const day = document.getElementById('don-drop-day').value;
+      const time = document.getElementById('don-drop-time').value || '15:00';
+      const summary = itemsDesc;
+      const dropSlot = `${day} à ${time}`;
 
       const list = getShelterDonations(shelterId);
       const entry = {
@@ -2490,26 +2545,26 @@
         kind,
         summary,
         dropSlot,
-        photo: kind === 'money' ? null : (_donationPhotoDataUrl || null),
+        photo: _donationPhotoDataUrl || null,
         donorName,
         donorContact,
         donorEmail: (state.user?.email || donorContact || '').toLowerCase(),
-        status,
-        reviewReason: kind === 'money' ? 'Don financier enregistré' : '',
+        status: 'En attente',
+        reviewReason: '',
         createdAt: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
       };
       list.unshift(entry);
       saveDonationsCache();
-      pushAlert('staff', shelterId, `Nouveau don (${kind === 'money' ? 'argent' : 'dépôt'}) : ${summary}`);
+      pushAlert('staff', shelterId, `Nouvelle proposition de dépôt : ${summary}`);
       closeDonationModal();
       render();
-      toast(kind === 'money' ? 'Don financier enregistré' : 'Proposition envoyée au refuge');
+      toast('Proposition envoyée au refuge');
     }
     function reviewDonation(shelterId, donId, accept) {
       if (!canManageShelter(shelterId)) return;
       const list = getShelterDonations(shelterId);
       const don = list.find(d => d.id === donId);
-      if (!don) return;
+      if (!don || don.kind === 'money') return;
       if (accept) {
         don.status = 'Accepté';
         don.reviewReason = prompt('Message de confirmation (optionnel) :', 'Merci, nous vous attendons au créneau indiqué.') || 'Accepté par le refuge';
