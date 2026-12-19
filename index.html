@@ -2253,53 +2253,162 @@
           ` : ''}
         `;
       } else {
+        const needsList = state.needsByShelter[s.id] || [];
+        const openNeeds = needsList.filter(n => !n.done);
         const donations = getShelterDonations(s.id);
+        const materialDonations = donations.filter(d => d.kind !== 'money');
         const visibleDonations = canManage
-          ? donations
+          ? materialDonations
           : donations.filter(d => (d.donorEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || d.donorName === state.user?.name);
-        main.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="font-bold text-base">Dons & dépôts sur place</h2>
-                <p class="text-xs text-slate-500">Don financier (Wero / virement) ou proposition de dépôt matériel avec photo et créneau indicatif.</p>
-              </div>
-              <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${visibleDonations.length}</span>
-            </div>
-            <button type="button" onclick="openDonationModal('${s.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">＋ Faire un don / proposer un dépôt</button>
-          </div>
 
-          <div class="space-y-2.5">
-            ${visibleDonations.length ? visibleDonations.map(d => {
-              const badge =
-                d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
-                : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800'
-                : 'bg-amber-100 text-amber-900';
-              const kindLabel = d.kind === 'money' ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
-              return `
-                <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+        if (canManage) {
+          main.innerHTML = `
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-base text-slate-900">Besoins du refuge</h2>
+                  <p class="text-xs text-slate-500">Publiez, modifiez ou retirez les besoins affichés aux visiteurs.</p>
+                </div>
+                <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${openNeeds.length} actif${openNeeds.length > 1 ? 's' : ''}</span>
+              </div>
+              <form onsubmit="addShelterNeed(event, '${s.id}')" class="space-y-2 pt-1 border-t border-slate-100">
+                <input id="new-need-title" required placeholder="Titre du besoin (ex. Croquettes chaton, couvertures)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="new-need-category" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
+                    <option value="Alimentaire">🍖 Alimentaire</option>
+                    <option value="Utilitaire">🧸 Utilitaire</option>
+                    <option value="Santé">🩺 Santé</option>
+                    <option value="Autre">📦 Autre</option>
+                  </select>
+                  <input id="new-need-qty" placeholder="Quantité (ex. 3 sacs)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+                </div>
+                <input id="new-need-note" placeholder="Précision / consigne de dépôt (optionnel)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input id="new-need-urgent" type="checkbox" class="accent-rose-600 rounded" />
+                  <span>Besoin urgent</span>
+                </label>
+                <button type="submit" class="w-full py-2.5 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">＋ Publier le besoin</button>
+              </form>
+            </section>
+
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">Dons matériels à valider</h3>
+                  <p class="text-[11px] text-slate-500">Acceptez ou refusez les propositions alimentaires et utilitaires (les dons monétaires ne passent pas ici).</p>
+                </div>
+                <span class="text-[11px] font-semibold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full shrink-0">${visibleDonations.length}</span>
+              </div>
+              ${visibleDonations.length ? visibleDonations.map(d => `
+                <div class="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50/70">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <p class="text-[11px] font-semibold text-teal-800">${kindLabel}</p>
-                      <p class="font-bold text-sm text-slate-900">${d.summary}</p>
-                      <p class="text-[11px] text-slate-500">Par ${d.donorName} (${d.donorContact || d.donorEmail || 'contact'})</p>
+                      <p class="text-[10px] font-semibold text-teal-800">${d.kind === 'food' ? '🍖 Alimentaire' : '🧸 Utilitaire'}</p>
+                      <p class="text-xs font-bold text-slate-900">${d.summary}</p>
+                      <p class="text-[10px] text-slate-500">Par ${d.donorName} • ${d.dropSlot || 'Passage libre'}</p>
                     </div>
-                    <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${d.status}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800' : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800' : d.status === 'Annulé' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-900'}">${d.status}</span>
                   </div>
-                  ${d.dropSlot ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">🕒 Passage indicatif : <strong>${d.dropSlot}</strong></p>` : ''}
-                  ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-36 object-cover rounded-xl border border-slate-200" />` : ''}
-                  ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border rounded-xl p-2.5">💬 Réponse refuge : ${d.reviewReason}</p>` : ''}
-                  ${canManage && d.status === 'En attente' ? `
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                      <button type="button" onclick="reviewDonation('${s.id}','${d.id}', true)" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✓ Accepter</button>
-                      <button type="button" onclick="reviewDonation('${s.id}','${d.id}', false)" class="py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">✕ Refuser (motif)</button>
+                  ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-28 object-cover rounded-lg border border-slate-200" />` : ''}
+                  ${d.reviewReason ? `<p class="text-[11px] text-slate-600">💬 ${d.reviewReason}</p>` : ''}
+                  ${d.status !== 'Annulé' ? `
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button type="button" onclick="reviewMaterialDonation('${s.id}','${d.id}','Accepté')" class="py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Accepter</button>
+                      <button type="button" onclick="reviewMaterialDonation('${s.id}','${d.id}','Refusé')" class="py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Refuser</button>
                     </div>
                   ` : ''}
                 </div>
-              `;
-            }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune proposition de don enregistrée pour le moment.</p>`}
-          </div>
-        `;
+              `).join('') : `<p class="text-xs text-slate-500">Aucun don matériel en attente.</p>`}
+            </section>
+
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-sm text-slate-900">Besoins actifs (${needsList.length})</h3>
+              </div>
+              ${needsList.length ? needsList.map(n => `
+                <div class="border border-slate-200 rounded-xl p-3 space-y-2 ${n.done ? 'bg-slate-50 opacity-75' : 'bg-white'}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${n.category || 'Autre'}</span>
+                        ${n.urgent ? `<span class="text-[10px] font-semibold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">Urgent</span>` : ''}
+                        ${n.done ? `<span class="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Couvert</span>` : ''}
+                      </div>
+                      <p class="text-sm font-bold text-slate-900 mt-1">${n.title}</p>
+                      <p class="text-[11px] text-slate-500">Quantité : ${n.qty || '1'}${n.note ? ' • ' + n.note : ''}</p>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" onclick="toggleShelterNeedDone('${s.id}','${n.id}')" class="py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold">${n.done ? 'Réouvrir' : 'Couvert'}</button>
+                    <button type="button" onclick="updateShelterNeed('${s.id}','${n.id}')" class="py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold">Modifier</button>
+                    <button type="button" onclick="deleteShelterNeed('${s.id}','${n.id}')" class="py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Retirer</button>
+                  </div>
+                </div>
+              `).join('') : `<p class="text-xs text-slate-500">Aucun besoin publié pour le moment.</p>`}
+            </section>
+          `;
+        } else {
+          const needsList = (state.needsByShelter[s.id] || []).filter(n => !n.done);
+          main.innerHTML = `
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-base">Dons & dépôts sur place</h2>
+                  <p class="text-xs text-slate-500">Don financier (Wero / virement) ou proposition de dépôt matériel avec photo et créneau indicatif.</p>
+                </div>
+                <span class="text-[11px] font-semibold bg-teal-50 text-teal-800 px-2.5 py-1 rounded-full shrink-0">${visibleDonations.length}</span>
+              </div>
+              <button type="button" onclick="openDonationModal('${s.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">＋ Faire un don / proposer un dépôt</button>
+            </div>
+
+            ${needsList.length ? `
+              <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-sm">
+                <h3 class="font-bold text-sm text-slate-900">Ce dont le refuge a besoin</h3>
+                ${needsList.map(n => `
+                  <div class="border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <p class="text-xs font-bold text-slate-900">${n.urgent ? '🚨 ' : ''}${n.title}</p>
+                      <p class="text-[10px] text-slate-500">${n.category || 'Autre'} • ${n.qty || '1'}${n.note ? ' — ' + n.note : ''}</p>
+                    </div>
+                    <button type="button" onclick="openDonationModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-[11px] font-semibold shrink-0">Proposer</button>
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
+
+            <div class="space-y-2.5">
+              ${visibleDonations.length ? visibleDonations.map(d => {
+                const badge =
+                  d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800'
+                  : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800'
+                  : d.status === 'Annulé' ? 'bg-slate-200 text-slate-700'
+                  : 'bg-amber-100 text-amber-900';
+                const kindLabel = d.kind === 'money' ? '💶 Don financier' : d.kind === 'food' ? '🍖 Don alimentaire' : '🧸 Don utilitaire';
+                return `
+                  <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="text-[11px] font-semibold text-teal-800">${kindLabel}</p>
+                        <p class="font-bold text-sm text-slate-900">${d.summary}</p>
+                        <p class="text-[11px] text-slate-500">Par ${d.donorName} (${d.donorContact || d.donorEmail || 'contact'})</p>
+                      </div>
+                      <span class="text-[11px] font-semibold ${badge} px-2.5 py-1 rounded-full shrink-0">${d.status}</span>
+                    </div>
+                    ${d.dropSlot ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">🕒 Passage indicatif : <strong>${d.dropSlot}</strong></p>` : ''}
+                    ${d.photo ? `<img src="${d.photo}" alt="Photo don" class="w-full h-36 object-cover rounded-xl border border-slate-200" />` : ''}
+                    ${d.reviewReason ? `<p class="text-xs ${d.status === 'Refusé' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border rounded-xl p-2.5">💬 Réponse refuge : ${d.reviewReason}</p>` : ''}
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                      ${d.kind !== 'money' && d.status === 'En attente'
+                        ? `<button type="button" onclick="cancelMaterialDonation('${s.id}','${d.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 text-xs font-semibold">Annuler le don</button>`
+                        : `<span class="text-[10px] text-slate-400">${d.kind === 'money' ? 'Don financier géré hors appli' : ''}</span>`}
+                      <button type="button" onclick="deleteDonationFromHistory('${s.id}','${d.id}')" class="text-[11px] text-rose-600 underline">Supprimer</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune proposition de don enregistrée pour le moment. <button type='button' onclick="clearMyDonationHistory('${s.id}')" class='ml-2 underline text-rose-600'>Effacer historique</button></p>`}
+            </div>
+          `;
+        }
       }
     }
 
