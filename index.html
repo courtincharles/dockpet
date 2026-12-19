@@ -296,7 +296,8 @@
     function goAuth() { state.screen = 'auth'; render(); }
     function goDirectory() { state.screen = 'directory'; state.shelterId = null; render(); }
     function openShelter(id) {
-      state.shelterId = id;
+      const target = SHELTERS.find(sh => sh.id === id) || SHELTERS[0];
+      state.shelterId = target.id;
       state.screen = 'shelter';
       state.tab = 'animals';
       state.filter = 'all';
@@ -805,6 +806,14 @@
     }
 
     function render() {
+      try {
+        _renderInternal();
+      } catch (err) {
+        console.error('Erreur render:', err);
+        toast('Erreur affichage : ' + (err?.message || err));
+      }
+    }
+    function _renderInternal() {
       const headerBadge = document.getElementById('header-badge');
       const headerTitle = document.getElementById('header-title');
       const headerSub = document.getElementById('header-sub');
@@ -998,7 +1007,7 @@
       headerBadge.style.backgroundColor = s.accent;
       headerBadge.textContent = s.badge;
       headerTitle.textContent = s.name;
-      headerSub.textContent = adminHere ? `${s.city} • Admin` : s.city;
+      headerSub.textContent = shelterAdmin ? `${s.city} • Admin` : (volunteer ? `${s.city} • Bénévole` : s.city);
       headerActions.innerHTML = `
         ${isSuperAdmin() ? `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>` : ''}
         <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
