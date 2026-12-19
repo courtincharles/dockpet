@@ -99,7 +99,14 @@
     const hasSupabaseConfig =
       !SUPABASE_URL.includes('TON-PROJET') && !SUPABASE_ANON_KEY.includes('TA_CLE_PUBLIQUE');
     const sb = hasSupabaseConfig && window.supabase
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true,
+            storage: window.localStorage
+          }
+        })
       : null;
 
     const SHELTERS = [
@@ -330,6 +337,7 @@
     }
 
     async function logoutAccount() {
+      saveLocalSession(null);
       if (sb) {
         await sb.auth.signOut();
       }
@@ -634,7 +642,6 @@
             <input id="login-email" type="email" required placeholder="E-mail" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
             <input id="login-password" type="password" placeholder="Mot de passe (requis avec Supabase)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
             <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm">Se connecter</button>
-            <button type="button" onclick="continueGuest()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-medium text-xs">Continuer en invité</button>
           </form>
         `;
         return;
@@ -940,45 +947,65 @@
       toast('Demande envoyée');
     }
 
+    function saveLocalSession(user) {
+      try {
+        if (user) {
+          window.localStorage.setItem('dockpet_user_fallback', JSON.stringify({
+            id: user.id,
+            email: user.email
+          }));
+        } else {
+          window.localStorage.removeItem('dockpet_user_fallback');
+        }
+      } catch (_) {}
+    }
+
+    async function hydrateUser(user, navigateToDirectory = false) {
+      if (!user) return;
+      const roles = await syncSupabaseRoles(user);
+      state.user = {
+        id: user.id,
+        name: (user.email || 'utilisateur').split('@')[0],
+        email: user.email || '',
+        isGuest: false,
+        roles
+      };
+      saveLocalSession(user);
+      if (navigateToDirectory || state.screen === 'auth') {
+        goDirectory();
+      } else {
+        render();
+      }
+    }
+
     (async function init() {
       if (!sb) {
         render();
         return;
       }
 
-      const { data: { session } } = await sb.auth.getSession();
-      if (session?.user) {
-        const roles = await syncSupabaseRoles(session.user);
-        state.user = {
-          id: session.user.id,
-          name: session.user.email.split('@')[0],
-          email: session.user.email,
-          isGuest: false,
-          roles
-        };
-        goDirectory();
-      } else {
-        render();
-      }
+      let restored = false;
 
       sb.auth.onAuthStateChange(async (event, nextSession) => {
         if (event === 'SIGNED_OUT') {
           state.user = null;
           state.screen = 'auth';
+          saveLocalSession(null);
           render();
-        } else if (nextSession?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
-          const roles = await syncSupabaseRoles(nextSession.user);
-          state.user = {
-            id: nextSession.user.id,
-            name: nextSession.user.email.split('@')[0],
-            email: nextSession.user.email,
-            isGuest: false,
-            roles
-          };
-          if (state.screen === 'auth') goDirectory();
-          else render();
+          return;
+        }
+        if (nextSession?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+          restored = true;
+          await hydrateUser(nextSession.user, event === 'INITIAL_SESSION');
         }
       });
+
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user && !restored) {
+        await hydrateUser(session.user, true);
+      } else if (!session?.user && !restored) {
+        render();
+      }
     })();
   </script>
 </body>
