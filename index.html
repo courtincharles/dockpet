@@ -2257,8 +2257,10 @@
         const openNeeds = needsList.filter(n => !n.done);
         const donations = getShelterDonations(s.id);
         const materialDonations = donations.filter(d => d.kind !== 'money');
+        const pendingMaterialDonations = materialDonations.filter(d => !d.archivedByStaff && d.status === 'En attente');
+        const historyMaterialDonations = materialDonations.filter(d => d.archivedByStaff || d.status !== 'En attente');
         const visibleDonations = canManage
-          ? materialDonations
+          ? pendingMaterialDonations
           : donations.filter(d => (d.donorEmail || '').toLowerCase() === (state.user?.email || '').toLowerCase() || d.donorName === state.user?.name);
 
         if (canManage) {
@@ -2320,6 +2322,36 @@
                 </div>
               `).join('') : `<p class="text-xs text-slate-500">Aucun don matériel en attente.</p>`}
             </section>
+
+            ${historyMaterialDonations.length ? `
+              <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-sm text-slate-900">Historique dons matériels</h3>
+                    <p class="text-[11px] text-slate-500">Dons déjà traités ou archivés.</p>
+                  </div>
+                  <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full shrink-0">${historyMaterialDonations.length}</span>
+                </div>
+                ${historyMaterialDonations.map(d => `
+                  <div class="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50/70">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="text-[10px] font-semibold text-teal-800">${d.kind === 'food' ? '🍖 Alimentaire' : '🧸 Utilitaire'}</p>
+                        <p class="text-xs font-bold text-slate-900">${d.summary}</p>
+                        <p class="text-[10px] text-slate-500">Par ${d.donorName} • ${d.dropSlot || 'Passage libre'}</p>
+                      </div>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${d.status === 'Accepté' ? 'bg-emerald-100 text-emerald-800' : d.status === 'Refusé' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'}">${d.status}</span>
+                    </div>
+                    ${d.reviewReason ? `<p class="text-[11px] text-slate-600">💬 ${d.reviewReason}</p>` : ''}
+                    ${canDelete ? `
+                      <div class="flex justify-end">
+                        <button type="button" onclick="deleteMaterialDonationStaff('${s.id}','${d.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Supprimer</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
 
             <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
               <div class="flex items-center justify-between gap-2">
@@ -2592,15 +2624,32 @@
       toast('Historique supprimé');
     }
     function reviewMaterialDonation(shelterId, donId, decision) {
+      if (!canManageShelter(shelterId)) return toast('Accès refusé');
       const list = getShelterDonations(shelterId);
       const don = list.find(d => d.id === donId);
       if (!don || don.kind === 'money') return;
       const reason = prompt(decision === 'Accepté' ? 'Message / créneau de dépôt (optionnel) :' : 'Motif du refus :', don.reviewReason || '') || '';
       don.status = decision;
       don.reviewReason = reason;
+      if (decision === 'Accepté') {
+        don.archivedByStaff = true;
+        pushAlert('user', shelterId, `Votre don « ${don.summary} » a été accepté.`);
+      } else {
+        pushAlert('user', shelterId, `Votre don « ${don.summary} » a été refusé : ${reason}`);
+      }
       saveDonationsCache();
       render();
-      toast(decision === 'Accepté' ? 'Don accepté' : 'Don refusé');
+      toast(decision === 'Accepté' ? 'Don accepté et retiré de la file' : 'Don refusé');
+    }
+    function deleteMaterialDonationStaff(shelterId, donId) {
+      if (!canDeleteDirectly(shelterId)) return toast('Réservé à l’Admin refuge ou Super-Admin');
+      const list = getShelterDonations(shelterId);
+      const idx = list.findIndex(d => d.id === donId);
+      if (idx === -1) return;
+      list.splice(idx, 1);
+      saveDonationsCache();
+      render();
+      toast('Don supprimé de l’historique');
     }
     function updateShelterNeed(shelterId, needId) {
       const list = state.needsByShelter[shelterId] || [];
