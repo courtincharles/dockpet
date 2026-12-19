@@ -516,36 +516,66 @@
     async function syncShelterMetaRow(shelter) {
       if (!sb || !shelter) return;
       try {
-        const meta = { ...shelter };
+        const slug = shelter.slug || shelter.id;
+        const { error: errShelter } = await sb.from('shelters').upsert({
+          slug,
+          name: shelter.name,
+          city: shelter.city || ''
+        }, { onConflict: 'slug' });
+        if (errShelter) console.error('Sync shelter row:', errShelter);
+
+        const meta = { ...shelter, id: slug, slug };
         delete meta.animals;
-        await sb.from('shelter_settings').upsert({
-          shelter_id: 'meta__' + shelter.id,
+        const { error: errMeta } = await sb.from('shelter_settings').upsert({
+          shelter_id: 'meta__' + slug,
           opening_hours: meta,
           updated_at: new Date().toISOString()
         }, { onConflict: 'shelter_id' });
-      } catch (_) {}
+        if (errMeta) console.error('Sync shelter meta:', errMeta);
+      } catch (err) {
+        console.error('syncShelterMetaRow:', err);
+      }
     }
 
     async function pullRemoteState() {
       if (!sb) return;
-      const [animalsRes, reqRes, needsRes, settingsRes] = await Promise.all([
+      const [sheltersRes, animalsRes, reqRes, needsRes, settingsRes] = await Promise.all([
+        sb.from('shelters').select('*').order('created_at', { ascending: true }),
         sb.from('animals').select('*').order('sort_order', { ascending: true }),
         sb.from('visit_requests').select('*').order('created_at', { ascending: false }),
         sb.from('shelter_needs').select('*').order('created_at', { ascending: false }),
         sb.from('shelter_settings').select('*')
       ]);
 
+      if (!sheltersRes.error && Array.isArray(sheltersRes.data) && sheltersRes.data.length) {
+        const byKey = new Map(SHELTERS.map(sh => [sh.slug || sh.id, sh]));
+        const merged = sheltersRes.data.map(row => {
+          const key = row.slug || row.id;
+          const existing = byKey.get(key) || SHELTERS.find(sh => sh.name === row.name) || {};
+          return {
+            ...existing,
+            id: key,
+            slug: key,
+            name: row.name,
+            city: row.city || existing.city || '',
+            animals: existing.animals || []
+          };
+        });
+        SHELTERS.length = 0;
+        merged.forEach(sh => {
+          SHELTERS.push(sh);
+          ensureShelterBuckets(sh.id);
+        });
+      }
+
       if (!settingsRes.error && Array.isArray(settingsRes.data)) {
         const nextHours = {};
         for (const row of settingsRes.data) {
           if (row.shelter_id && row.shelter_id.startsWith('meta__') && row.opening_hours?.id) {
             const meta = row.opening_hours;
-            const existing = SHELTERS.find(sh => sh.id === meta.id);
+            const existing = SHELTERS.find(sh => sh.id === meta.id || sh.slug === meta.id);
             if (existing) {
-              Object.assign(existing, meta, { animals: existing.animals || [] });
-            } else {
-              SHELTERS.push({ ...meta, animals: [] });
-              ensureShelterBuckets(meta.id);
+              Object.assign(existing, meta, { id: existing.id, slug: existing.slug || existing.id, animals: existing.animals || [] });
             }
           } else if (row.opening_hours && Object.keys(row.opening_hours).length) {
             nextHours[row.shelter_id] = row.opening_hours;
@@ -601,6 +631,10 @@
       if (!sb || window._dockpetRtSubscribed) return;
       window._dockpetRtSubscribed = true;
       sb.channel('dockpet-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelters' }, async () => {
+          await pullRemoteState();
+          render();
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'animals' }, async () => {
           await pullRemoteState();
           render();
@@ -833,17 +867,18 @@
       const target = SHELTERS.find(sh => sh.id === shelterId);
       if (!target) return;
       if (!confirm(`Supprimer l’espace « ${target.name} » ?`)) return;
+
       const idx = SHELTERS.findIndex(sh => sh.id === shelterId);
       if (idx !== -1) SHELTERS.splice(idx, 1);
       saveSharedData();
-       if (sb) {
-    const { error } = await sb
-      .from('shelter_settings')
-      .delete()
-      .eq('shelter_id', 'meta__' + shelterId);
 
-    if (error) console.error('Delete shelter meta:', error);
-  }
+      if (sb) {
+        const { error: errShelter } = await sb.from('shelters').delete().eq('slug', target.slug || shelterId);
+        if (errShelter) console.error('Delete shelter row:', errShelter);
+        const { error: errMeta } = await sb.from('shelter_settings').delete().eq('shelter_id', 'meta__' + shelterId);
+        if (errMeta) console.error('Delete shelter meta:', errMeta);
+      }
+
       render();
       toast('Espace refuge supprimé');
     }
