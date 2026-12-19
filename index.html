@@ -111,6 +111,11 @@
         })
       : null;
 
+    // Comptes de test rapides (fallback local si Supabase n'a pas encore de lignes dans role_assignments)
+    const ROLE_EMAIL_MAP = {
+      'courtincharles@hotmail.fr': { globalRole: 'super_admin', shelterId: null },
+    };
+
     const SHELTERS = [
       {
         id: 'perpignan',
@@ -125,7 +130,6 @@
         accent: '#059669',
         badge: '🏛️',
         bannerGradient: 'from-emerald-100 via-teal-50 to-amber-50',
-        bannerSvg: 'house',
         tagline: 'Adoptions locales, familles d’accueil & coups de pouce',
         visitRule: 'Visite sur rendez-vous après échange rapide.',
         animals: [
@@ -150,10 +154,6 @@
             need: '2 couvertures polaires',
             inFoster: true, note: 'Rappel vaccin prévu mardi.'
           }
-        ],
-        shifts: [
-          { id: 's1', time: '09:00', title: 'Balade Léo', status: 'todo' },
-          { id: 's2', time: '14:30', title: 'Relève FA Nala', status: 'todo' }
         ]
       },
       {
@@ -169,7 +169,6 @@
         accent: '#2563eb',
         badge: '🐾',
         bannerGradient: 'from-sky-100 via-blue-50 to-amber-50',
-        bannerSvg: 'garden',
         tagline: 'Parcours d’adoption accompagné en Occitanie',
         visitRule: 'Entretien téléphonique puis rencontre au refuge.',
         animals: [
@@ -187,9 +186,6 @@
             need: null,
             inFoster: false, note: 'RAS.'
           }
-        ],
-        shifts: [
-          { id: 's3', time: '11:00', title: 'Soins Rio', status: 'todo' }
         ]
       },
       {
@@ -205,7 +201,6 @@
         accent: '#d97706',
         badge: '☀️',
         bannerGradient: 'from-amber-100 via-orange-50 to-emerald-50',
-        bannerSvg: 'courtyard',
         tagline: 'Accueil temporaire et rencontres encadrées',
         visitRule: 'Présentation en extérieur selon compatibilité.',
         animals: [
@@ -216,36 +211,79 @@
             need: 'Fontaine à eau',
             inFoster: false, note: 'RAS.'
           }
-        ],
-        shifts: []
+        ]
       }
     ];
 
     const state = {
-      screen: 'auth', // auth | directory | shelter
-      user: null, // { id, name, email, isGuest, roles: { perpignan: 'admin' } }
+      screen: 'auth', // auth | directory | shelter | superadmin
+      user: null, // { id, name, email, role: 'super_admin'|'shelter_admin'|'volunteer'|'user', shelterId: 'perpignan'|null, roles: {} }
       search: '',
       radiusKm: 250,
-      geoMode: 'radius', // radius | t30 | t45
-      geoExpanded: true,
+      geoMode: 'radius',
       userCoords: null,
-      geoStatus: 'idle', // idle | locating | granted | denied
+      geoStatus: 'idle',
       sortByDistance: false,
+      authMode: 'login',
       shelterId: null,
-      tab: 'animals', // animals | needs | requests | admin
-      filter: 'all', // all | Chien | Chat | need
+      tab: 'animals', // animals | rdv | needs | journal
+      filter: 'all',
       requests: [
-        { id: 1, shelterId: 'perpignan', animalId: 'p1', animalName: 'Léo', requester: 'Julie', slot: 'Samedi 10h - 12h', status: 'En attente' }
+        {
+          id: 1,
+          shelterId: 'perpignan',
+          animalId: 'p1',
+          animalName: 'Léo',
+          requester: 'Julie',
+          requesterEmail: 'user@test.fr',
+          slot: 'Samedi 10h - 12h',
+          status: 'En attente', // En attente | Accepté | Refusé | Annulé
+          pendingChange: null, // { type: 'modify'|'cancel'|'delete', newSlot, reason, requestedBy }
+          history: ['Demande créée (Samedi 10h - 12h)']
+        }
+      ],
+      alerts: [
+        { id: 'a1', audience: 'user', shelterId: 'perpignan', text: 'Votre demande pour Léo est en attente de validation.', read: false },
+        { id: 'a2', audience: 'staff', shelterId: 'perpignan', text: '1 nouvelle demande de visite pour Léo.', read: false }
+      ],
+      roleAssignments: [
+        { email: 'courtincharles@hotmail.fr', role: 'super_admin', shelterId: null },
+        { email: 'admin.perpignan@dockpet.fr', role: 'shelter_admin', shelterId: 'perpignan' },
+        { email: 'benevole.perpignan@dockpet.fr', role: 'volunteer', shelterId: 'perpignan' },
+        { email: 'adoptant@dockpet.fr', role: 'user', shelterId: null }
       ],
       needsDone: {}
     };
 
     const currentShelter = () => SHELTERS.find(s => s.id === state.shelterId);
-    const roleForShelter = (shelterId) => {
-      if (!state.user || state.user.isGuest) return 'guest';
-      return state.user.roles?.[shelterId] || 'guest';
-    };
-    const isAdminHere = () => roleForShelter(state.shelterId) === 'admin';
+    function getUserRole() {
+      return state.user?.role || 'user';
+    }
+    function isSuperAdmin() {
+      return getUserRole() === 'super_admin';
+    }
+    function isShelterAdmin(shelterId = state.shelterId) {
+      if (isSuperAdmin()) return true;
+      return getUserRole() === 'shelter_admin' && state.user?.shelterId === shelterId;
+    }
+    function isVolunteer(shelterId = state.shelterId) {
+      return getUserRole() === 'volunteer' && state.user?.shelterId === shelterId;
+    }
+    function canManageShelter(shelterId = state.shelterId) {
+      return isSuperAdmin() || isShelterAdmin(shelterId) || isVolunteer(shelterId);
+    }
+    function pushAlert(audience, shelterId, text) {
+      state.alerts.unshift({
+        id: 'al_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        audience,
+        shelterId,
+        text,
+        read: false
+      });
+    }
+    function unreadAlertsCount(audience, shelterId = null) {
+      return state.alerts.filter(a => !a.read && a.audience === audience && (!shelterId || a.shelterId === shelterId)).length;
+    }
 
     function toast(msg) {
       const el = document.getElementById('toast');
@@ -265,12 +303,14 @@
       render();
     }
 
-    function buildRolesFromEmail(email) {
+    function resolveRoleProfile(email) {
       const clean = (email || '').trim().toLowerCase();
-      if (clean === ADMIN_EMAIL) {
-        return { perpignan: 'admin' };
-      }
-      return {};
+      const found = state.roleAssignments.find(r => r.email.toLowerCase() === clean);
+      if (found) return { role: found.role, shelterId: found.shelterId };
+      if (clean === ADMIN_EMAIL) return { role: 'super_admin', shelterId: null };
+      if (clean.includes('admin')) return { role: 'shelter_admin', shelterId: 'perpignan' };
+      if (clean.includes('benevole') || clean.includes('fa')) return { role: 'volunteer', shelterId: 'perpignan' };
+      return { role: 'user', shelterId: null };
     }
 
     async function syncSupabaseRoles(user) {
@@ -297,6 +337,16 @@
       return roles;
     }
 
+    function routeAfterLogin() {
+      const role = getUserRole();
+      if (role === 'shelter_admin' || role === 'volunteer') {
+        const target = state.user?.shelterId || 'perpignan';
+        openShelter(target);
+      } else {
+        goDirectory();
+      }
+    }
+
     async function loginAccount(e) {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim();
@@ -308,29 +358,63 @@
           toast(error.message || 'Connexion impossible');
           return;
         }
-        const roles = await syncSupabaseRoles(data.user);
-        state.user = {
-          id: data.user.id,
-          name: data.user.email.split('@')[0],
-          email: data.user.email,
-          isGuest: false,
-          roles
-        };
-        goDirectory();
-        toast(roles.perpignan === 'admin' ? 'Connecté : Admin Perpignan' : 'Connecté');
+        await hydrateUser(data.user, true);
+        toast('Connecté');
         return;
       }
 
-      const roles = buildRolesFromEmail(email);
+      const profile = resolveRoleProfile(email);
       state.user = {
         id: 'local-' + email,
         name: email.split('@')[0] || 'Utilisateur',
         email,
-        isGuest: false,
-        roles
+        role: profile.role,
+        shelterId: profile.shelterId
       };
-      goDirectory();
-      toast(roles.perpignan === 'admin' ? 'Mode test : Admin Perpignan' : 'Connecté');
+      saveLocalSession(state.user);
+      routeAfterLogin();
+      toast('Connecté (' + profile.role + ')');
+    }
+
+    async function signupAccount(e) {
+      e.preventDefault();
+      const email = document.getElementById('signup-email').value.trim().toLowerCase();
+      const password = document.getElementById('signup-password').value;
+
+      if (sb) {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) {
+          toast(error.message || 'Inscription impossible');
+          return;
+        }
+        // Par défaut, un nouveau compte est 'user' (utilisateur)
+        const existing = state.roleAssignments.find(r => r.email.toLowerCase() === email);
+        if (!existing) {
+          state.roleAssignments.push({ email, role: 'user', shelterId: null });
+        }
+        if (data?.user && data?.session) {
+          await hydrateUser(data.user, true);
+          toast('Compte créé et connecté (Utilisateur)');
+        } else {
+          toast('Compte créé ! Vérifie tes e-mails pour confirmer, puis connecte-toi.');
+        }
+        return;
+      }
+
+      const existing = state.roleAssignments.find(r => r.email.toLowerCase() === email);
+      if (!existing) {
+        state.roleAssignments.push({ email, role: 'user', shelterId: null });
+      }
+      state.user = {
+        id: 'local-' + email,
+        name: email.split('@')[0] || 'Utilisateur',
+        email,
+        role: existing ? existing.role : 'user',
+        shelterId: existing ? existing.shelterId : null
+      };
+      saveLocalSession(state.user);
+      routeAfterLogin();
+      toast('Compte créé (mode test local)');
     }
 
     function continueGuest() {
@@ -618,6 +702,108 @@
       if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+
+    function volunteerProposeChange(reqId, type) {
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req) return;
+      const newSlot = type === 'modify' ? prompt('Nouveau créneau proposé :', req.slot) || req.slot : req.slot;
+      const reason = prompt('Motif de la demande (' + type + ') :') || 'Ajustement terrain';
+      req.pendingChange = {
+        type,
+        newSlot,
+        reason,
+        requestedBy: state.user?.email || 'Bénévole'
+      };
+      req.history.push('Bénévole : demande de ' + type + ' (' + reason + ')');
+      pushAlert('staff', req.shelterId, 'Modif RDV demandée pour ' + req.animalName + ' (' + reason + ')');
+      render();
+      toast('Demande envoyée à l’Admin du refuge');
+    }
+
+    function adminDecideRequest(reqId, decision, customSlot = null) {
+      const req = state.requests.find(r => r.id === reqId);
+      if (!req) return;
+      if (decision === 'delete') {
+        state.requests = state.requests.filter(r => r.id !== reqId);
+        pushAlert('user', req.shelterId, 'Votre RDV pour ' + req.animalName + ' a été supprimé.');
+        render();
+        toast('RDV supprimé');
+        return;
+      }
+      if (customSlot) req.slot = customSlot;
+      req.status = decision;
+      req.pendingChange = null;
+      req.history.push('Admin : ' + decision + ' (' + req.slot + ')');
+      pushAlert('user', req.shelterId, 'RDV ' + req.animalName + ' : ' + decision + ' (' + req.slot + ')');
+      render();
+      toast('RDV ' + decision.toLowerCase());
+    }
+
+    function addAnimalAnnouncement(e, shelterId) {
+      e.preventDefault();
+      const s = SHELTERS.find(x => x.id === shelterId);
+      if (!s || !canManageShelter(shelterId)) return;
+      const name = document.getElementById('new-animal-name').value.trim();
+      const species = document.getElementById('new-animal-species').value;
+      const age = document.getElementById('new-animal-age').value.trim() || '1 an';
+      const desc = document.getElementById('new-animal-desc').value.trim() || 'Fiche publiée par l’équipe.';
+      s.animals.unshift({
+        id: 'a_' + Date.now(),
+        name,
+        species,
+        age,
+        emoji: species === 'Chat' ? '🐈' : '🐕',
+        desc,
+        tags: ['Nouveau'],
+        need: null,
+        inFoster: false,
+        note: 'Publié par ' + (state.user?.email || 'équipe')
+      });
+      pushAlert('staff', shelterId, 'Nouvelle annonce publiée : ' + name);
+      render();
+      toast('Annonce publiée');
+    }
+
+    function editAnimalAnnouncement(shelterId, animalId) {
+      const s = SHELTERS.find(x => x.id === shelterId);
+      const a = s?.animals.find(x => x.id === animalId);
+      if (!a || !canManageShelter(shelterId)) return;
+      const nextDesc = prompt('Modifier la description de ' + a.name + ' :', a.desc);
+      if (nextDesc !== null && nextDesc.trim()) {
+        a.desc = nextDesc.trim();
+        render();
+        toast('Annonce modifiée');
+      }
+    }
+
+    function deleteAnimalAnnouncement(shelterId, animalId) {
+      const s = SHELTERS.find(x => x.id === shelterId);
+      if (!s || !canManageShelter(shelterId)) return;
+      s.animals = s.animals.filter(x => x.id !== animalId);
+      render();
+      toast('Annonce supprimée');
+    }
+
+    function assignRole(e) {
+      e.preventDefault();
+      if (!isSuperAdmin()) return;
+      const email = document.getElementById('role-email').value.trim().toLowerCase();
+      const role = document.getElementById('role-select').value;
+      const shelterId = role === 'shelter_admin' || role === 'volunteer'
+        ? document.getElementById('role-shelter').value
+        : null;
+      const existing = state.roleAssignments.find(r => r.email.toLowerCase() === email);
+      if (existing) {
+        existing.role = role;
+        existing.shelterId = shelterId;
+      } else {
+        state.roleAssignments.push({ email, role, shelterId });
+      }
+      e.target.reset();
+      render();
+      toast('Rôle attribué');
+    }
+
     function render() {
       const headerBadge = document.getElementById('header-badge');
       const headerTitle = document.getElementById('header-title');
@@ -634,17 +820,29 @@
         headerSub.textContent = 'Connexion';
         headerActions.innerHTML = '';
 
+        const isSignup = state.authMode === 'signup';
         main.innerHTML = `
           <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-sm">
             <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">Multi-refuges</span>
-            <h2 class="text-xl font-bold mt-2">Connexion Dock&Pet</h2>
+            <h2 class="text-xl font-bold mt-2">${isSignup ? 'Créer un compte Dock&Pet' : 'Connexion Dock&Pet'}</h2>
+            <p class="text-xs text-emerald-50 mt-1">${isSignup ? 'Inscription utilisateur (le Super-Admin peut ensuite attribuer Bénévole ou Admin).' : 'Connecte-toi avec ton e-mail et ton mot de passe.'}</p>
           </div>
 
-          <form onsubmit="loginAccount(event)" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
-            <input id="login-email" type="email" required placeholder="E-mail" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
-            <input id="login-password" type="password" placeholder="Mot de passe (requis avec Supabase)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm">Se connecter</button>
-          </form>
+          ${isSignup ? `
+            <form onsubmit="signupAccount(event)" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+              <input id="signup-email" type="email" required placeholder="E-mail" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+              <input id="signup-password" type="password" required minlength="6" placeholder="Mot de passe (6 caractères min.)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-semibold text-sm">S'inscrire</button>
+              <button type="button" onclick="state.authMode='login';render()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">J'ai déjà un compte — Se connecter</button>
+            </form>
+          ` : `
+            <form onsubmit="loginAccount(event)" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+              <input id="login-email" type="email" required placeholder="E-mail" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+              <input id="login-password" type="password" placeholder="Mot de passe (requis avec Supabase)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm">Se connecter</button>
+              <button type="button" onclick="state.authMode='signup';render()" class="w-full py-2 rounded-xl border border-slate-300 text-slate-800 font-semibold text-xs">S'inscrire</button>
+            </form>
+          `}
         `;
         return;
       }
@@ -655,7 +853,10 @@
         headerBadge.textContent = '🐾';
         headerTitle.textContent = 'Refuges partenaires';
         headerSub.textContent = state.user?.email || 'Invité';
-        headerActions.innerHTML = `<button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>`;
+        headerActions.innerHTML = `
+          ${isSuperAdmin() ? `<button onclick="state.screen='superadmin';render()" class="text-xs font-semibold text-white bg-slate-900 px-2.5 py-1.5 rounded-lg">Rôles</button>` : ''}
+          <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
+        `;
 
         main.innerHTML = `
           <!-- BLOC RECHERCHE PAR PÉRIMÈTRE FAÇON SELOGER -->
@@ -743,23 +944,71 @@
         return;
       }
 
+      const role = getUserRole();
+      const staffAlerts = unreadAlertsCount('staff', state.shelterId);
+      const userAlerts = unreadAlertsCount('user');
+
+      if (state.screen === 'superadmin' && isSuperAdmin()) {
+        nav.classList.add('hidden');
+        headerBadge.style.backgroundColor = '#0f172a';
+        headerBadge.textContent = '👑';
+        headerTitle.textContent = 'Super-Admin Réseau';
+        headerSub.textContent = state.user?.email || '';
+        headerActions.innerHTML = `
+          <button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Vitrines</button>
+          <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
+        `;
+        main.innerHTML = `
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+            <h2 class="font-bold text-base">Attribuer un rôle</h2>
+            <form onsubmit="assignRole(event)" class="space-y-2.5">
+              <input id="role-email" type="email" required placeholder="E-mail utilisateur" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <select id="role-select" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                <option value="user">Utilisateur (toutes vitrines)</option>
+                <option value="volunteer">Bénévole / FA (1 refuge)</option>
+                <option value="shelter_admin">Admin refuge (1 refuge)</option>
+                <option value="super_admin">Super-Admin (réseau complet)</option>
+              </select>
+              <select id="role-shelter" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                ${SHELTERS.map(sh => `<option value="${sh.id}">${sh.name}</option>`).join('')}
+              </select>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">Enregistrer le rôle</button>
+            </form>
+          </section>
+          <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-bold text-sm">Comptes configurés</h3>
+            ${state.roleAssignments.map(r => `
+              <div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
+                <span class="font-medium text-slate-800 truncate">${r.email}</span>
+                <span class="text-slate-500 shrink-0">${r.role}${r.shelterId ? ' • ' + r.shelterId : ''}</span>
+              </div>
+            `).join('')}
+          </section>
+        `;
+        return;
+      }
+
       // PAGE DU REFUGE CHOISI
-      const s = currentShelter();
-      const role = roleForShelter(s.id);
-      const adminHere = role === 'admin';
+      const s = currentShelter() || SHELTERS[0];
+      state.shelterId = s.id;
+      const shelterAdmin = isShelterAdmin(s.id);
+      const volunteer = isVolunteer(s.id);
+      const canManage = canManageShelter(s.id);
 
       headerBadge.style.backgroundColor = s.accent;
       headerBadge.textContent = s.badge;
       headerTitle.textContent = s.name;
       headerSub.textContent = adminHere ? `${s.city} • Admin` : s.city;
-      headerActions.innerHTML = `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>`;
+      headerActions.innerHTML = `
+        ${isSuperAdmin() ? `<button onclick="goDirectory()" class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">Refuges</button>` : ''}
+        <button onclick="logoutAccount()" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">Quitter</button>
+      `;
 
+      const alertBadge = canManage ? staffAlerts : userAlerts;
       const tabs = [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
-        { id: 'needs', icon: '🎁', label: 'Besoins' },
-        adminHere
-          ? { id: 'admin', icon: '🛡️', label: 'Admin' }
-          : { id: 'requests', icon: '📩', label: 'Demandes' }
+        { id: 'rdv', icon: '📅', label: alertBadge ? 'RDV (' + alertBadge + ')' : 'RDV' },
+        { id: 'needs', icon: '🎁', label: 'Besoins' }
       ];
       nav.className = 'bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-3 gap-1 shrink-0';
       nav.innerHTML = tabs.map(t => {
@@ -772,6 +1021,17 @@
         `;
       }).join('');
 
+      const activeAlerts = state.alerts.filter(a => (canManage ? a.audience === 'staff' : a.audience === 'user') && a.shelterId === s.id);
+      const alertsBanner = activeAlerts.length ? `
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start justify-between gap-2">
+          <div class="space-y-1">
+            <p class="text-[11px] font-bold text-amber-900">Alertes (${activeAlerts.length})</p>
+            ${activeAlerts.slice(0, 2).map(al => `<p class="text-xs text-amber-800">${al.text}</p>`).join('')}
+          </div>
+          <button onclick="state.alerts.forEach(a => { if (a.shelterId === '${s.id}') a.read = true; }); render();" class="text-[11px] font-semibold text-amber-900 underline shrink-0">Lu</button>
+        </div>
+      ` : '';
+
       if (state.tab === 'animals') {
         const filtered = s.animals.filter(a => {
           if (state.filter === 'all') return true;
@@ -780,18 +1040,30 @@
         });
 
         main.innerHTML = `
+          ${alertsBanner}
+          ${canManage ? `
+            <form onsubmit="addAnimalAnnouncement(event, '${s.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+              <p class="text-xs font-bold text-slate-800">Publier une annonce (${role === 'volunteer' ? 'Bénévole' : 'Admin'})</p>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="new-animal-name" required placeholder="Nom" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+                <select id="new-animal-species" class="border border-slate-300 rounded-xl px-2.5 py-2 text-sm bg-white">
+                  <option value="Chien">Chien</option>
+                  <option value="Chat">Chat</option>
+                </select>
+              </div>
+              <input id="new-animal-age" placeholder="Âge (ex. 1 an)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              <input id="new-animal-desc" placeholder="Description courte" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              <button type="submit" class="w-full py-2 rounded-xl text-white text-xs font-semibold" style="background:${s.accent}">Publier l’annonce</button>
+            </form>
+          ` : ''}
+
           <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
             <div class="flex items-center justify-between gap-2 mb-2.5">
-              <h2 class="font-bold text-base">Adopter un compagnon</h2>
+              <h2 class="font-bold text-base">Compagnons • ${s.name}</h2>
               <span class="text-[11px] text-slate-500 shrink-0">${filtered.length} dispo</span>
             </div>
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              ${[
-                ['all', 'Tous'],
-                ['Chien', '🐶 Chiens'],
-                ['Chat', '🐱 Chats'],
-                ['need', '⚡ Urgents']
-              ].map(([k, lbl]) => {
+              ${[['all', 'Tous'], ['Chien', '🐶 Chiens'], ['Chat', '🐱 Chats'], ['need', '⚡ Urgents']].map(([k, lbl]) => {
                 const active = state.filter === k;
                 return `<button onclick="state.filter='${k}';render()" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">${lbl}</button>`;
               }).join('')}
@@ -813,21 +1085,57 @@
                     <h3 class="font-bold text-base text-slate-900">${a.name}</h3>
                     <p class="text-xs text-slate-600 mt-0.5">${a.desc}</p>
                   </div>
-                  <div class="flex flex-wrap gap-1.5">
-                    ${a.tags.map(t => `<span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${t}</span>`).join('')}
-                  </div>
-                  ${a.need ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-xl">🎁 <strong>Coup de pouce :</strong> ${a.need}</div>` : ''}
-                  <button onclick="openVisit('${a.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">
-                    Demander une visite
-                  </button>
+                  ${canManage ? `
+                    <div class="grid grid-cols-2 gap-2">
+                      <button onclick="editAnimalAnnouncement('${s.id}', '${a.id}')" class="py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold">Modifier</button>
+                      <button onclick="deleteAnimalAnnouncement('${s.id}', '${a.id}')" class="py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">Supprimer</button>
+                    </div>
+                  ` : `
+                    <button onclick="openVisit('${a.id}')" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold" style="background:${s.accent}">Demander une visite</button>
+                  `}
                 </div>
               </article>
             `).join('')}
           </div>
         `;
-      } else if (state.tab === 'needs') {
+      } else if (state.tab === 'rdv') {
+        const list = state.requests.filter(r => r.shelterId === s.id && (canManage || r.requesterEmail === state.user?.email || r.requester === state.user?.name));
+        main.innerHTML = `
+          ${alertsBanner}
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+            <h2 class="font-bold text-base">Rendez-vous • ${s.name}</h2>
+            <p class="text-xs text-slate-500 mt-0.5">${shelterAdmin || isSuperAdmin() ? 'Décision finale : Admin refuge' : volunteer ? 'Bénévole : propositions de modif/annulation' : 'Suivi de vos demandes'}</p>
+          </div>
+          ${list.length ? list.map(r => `
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-bold text-sm">${r.animalName} — ${r.requester}</p>
+                  <p class="text-xs text-slate-500">${r.slot}</p>
+                </div>
+                <span class="text-xs font-semibold bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full">${r.status}</span>
+              </div>
+              ${r.pendingChange ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-2.5">⚠️ Proposition bénévole (${r.pendingChange.type}) : ${r.pendingChange.reason}</div>` : ''}
+              ${(shelterAdmin || isSuperAdmin()) ? `
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button onclick="adminDecideRequest(${r.id}, 'Accepté', ${r.pendingChange ? `'${r.pendingChange.newSlot}'` : 'null'})" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Accepter</button>
+                  <button onclick="adminDecideRequest(${r.id}, 'Refusé')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold">Refuser</button>
+                  <button onclick="adminDecideRequest(${r.id}, 'delete')" class="py-2 rounded-xl bg-rose-100 text-rose-800 text-xs font-semibold">Supprimer</button>
+                </div>
+              ` : volunteer ? `
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="volunteerProposeChange(${r.id}, 'modify')" class="py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Demander modif</button>
+                  <button onclick="volunteerProposeChange(${r.id}, 'cancel')" class="py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold">Demander annulation</button>
+                </div>
+              ` : ''}
+              <p class="text-[11px] text-slate-400">${r.history[r.history.length - 1] || ''}</p>
+            </div>
+          `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun rendez-vous sur ce refuge.</p>`}
+        `;
+      } else {
         const needs = s.animals.filter(a => a.need);
         main.innerHTML = `
+          ${alertsBanner}
           <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
             <h2 class="font-bold text-base">Besoins ciblés</h2>
             <p class="text-xs text-slate-500 mt-0.5">${s.visitRule}</p>
@@ -846,43 +1154,6 @@
               </div>
             `;
           }).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucun besoin urgent listé.</p>`}
-        `;
-      } else if (state.tab === 'admin' && adminHere) {
-        const shelterReqs = state.requests.filter(r => r.shelterId === s.id);
-        main.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4">
-            <h2 class="font-bold text-base">Espace Admin • ${s.name}</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Compte : ${state.user.email}</p>
-          </div>
-          ${shelterReqs.length ? shelterReqs.map(r => `
-            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <div>
-                  <p class="font-bold text-sm">${r.animalName} — ${r.requester}</p>
-                  <p class="text-xs text-slate-500">${r.slot}</p>
-                </div>
-                <span class="text-xs font-semibold bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full">${r.status}</span>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <button onclick="setRequestStatus(${r.id}, 'Validée')" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Valider</button>
-                <button onclick="setRequestStatus(${r.id}, 'Refusée')" class="py-2 rounded-xl bg-rose-100 text-rose-800 text-xs font-semibold">Refuser</button>
-              </div>
-            </div>
-          `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune demande à traiter.</p>`}
-        `;
-      } else {
-        const mine = state.requests.filter(r => r.shelterId === s.id);
-        main.innerHTML = `
-          <h2 class="font-bold text-base px-1">Mes demandes</h2>
-          ${mine.length ? mine.map(r => `
-            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
-              <div>
-                <p class="font-bold text-sm">${r.animalName}</p>
-                <p class="text-xs text-slate-500">${r.slot}</p>
-              </div>
-              <span class="text-xs font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full">${r.status}</span>
-            </div>
-          `).join('') : `<p class="text-xs text-slate-500 text-center py-6">Aucune demande envoyée ici.</p>`}
         `;
       }
     }
@@ -943,19 +1214,26 @@
       e.preventDefault();
       const s = currentShelter();
       const a = s.animals.find(x => x.id === document.getElementById('visit-animal-id').value);
+      const requesterName = document.getElementById('visit-name').value.trim() || state.user?.name || 'Utilisateur';
+      const slotVal = document.getElementById('visit-slot').value;
       state.requests.unshift({
         id: Date.now(),
         shelterId: s.id,
         animalId: a.id,
         animalName: a.name,
-        requester: document.getElementById('visit-name').value.trim() || state.user?.name || 'Invité',
-        slot: document.getElementById('visit-slot').value,
-        status: 'En attente'
+        requester: requesterName,
+        requesterEmail: state.user?.email || '',
+        slot: slotVal,
+        status: 'En attente',
+        pendingChange: null,
+        history: ['Demande envoyée (' + slotVal + ')']
       });
+      pushAlert('staff', s.id, 'Nouvelle demande RDV pour ' + a.name + ' (' + requesterName + ')');
+      pushAlert('user', s.id, 'Demande envoyée pour ' + a.name + ' (' + slotVal + ')');
       resetMobileZoom();
       e.target.reset();
       closeVisit();
-      state.tab = isAdminHere() ? 'admin' : 'requests';
+      state.tab = 'rdv';
       render();
       toast('Demande envoyée');
     }
@@ -973,19 +1251,19 @@
       } catch (_) {}
     }
 
-    async function hydrateUser(user, navigateToDirectory = false) {
+    async function hydrateUser(user, navigateAfter = false) {
       if (!user) return;
-      const roles = await syncSupabaseRoles(user);
+      const profile = resolveRoleProfile(user.email);
       state.user = {
         id: user.id,
         name: (user.email || 'utilisateur').split('@')[0],
         email: user.email || '',
-        isGuest: false,
-        roles
+        role: profile.role,
+        shelterId: profile.shelterId
       };
-      saveLocalSession(user);
-      if (navigateToDirectory || state.screen === 'auth') {
-        goDirectory();
+      saveLocalSession(state.user);
+      if (navigateAfter || state.screen === 'auth') {
+        routeAfterLogin();
       } else {
         render();
       }
