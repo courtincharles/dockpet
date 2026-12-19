@@ -684,31 +684,71 @@
       saveSharedData();
     }
 
+    let _syncTimer = null;
+    let _pollTimer = null;
+
+    function scheduleRemoteRefresh(delayMs = 250) {
+      clearTimeout(_syncTimer);
+      _syncTimer = setTimeout(async () => {
+        const hasOpenModal = [
+          'visit-sheet',
+          'edit-animal-sheet',
+          'edit-shelter-sheet',
+          'crop-sheet',
+          'detail-sheet'
+        ].some(id => !document.getElementById(id)?.classList.contains('hidden'));
+
+        if (hasOpenModal) return;
+        await pullRemoteState();
+        render();
+      }, delayMs);
+    }
+
+    function startLiveSyncSafetyNet() {
+      if (_pollTimer) clearInterval(_pollTimer);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          subscribeRealtime();
+      startLiveSyncSafetyNet();
+          scheduleRemoteRefresh(100);
+        }
+      });
+
+      window.addEventListener('focus', () => scheduleRemoteRefresh(150));
+
+      _pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && state.screen !== 'auth') {
+          scheduleRemoteRefresh(0);
+        }
+      }, 12000);
+    }
+
     function subscribeRealtime() {
       if (!sb || window._dockpetRtSubscribed) return;
       window._dockpetRtSubscribed = true;
       sb.channel('dockpet-live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelters' }, async () => {
-          await pullRemoteState();
-          render();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelters' }, () => {
+          scheduleRemoteRefresh(200);
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'animals' }, async () => {
-          await pullRemoteState();
-          render();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'animals' }, () => {
+          scheduleRemoteRefresh(200);
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_requests' }, async () => {
-          await pullRemoteState();
-          render();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_requests' }, () => {
+          scheduleRemoteRefresh(200);
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_needs' }, async () => {
-          await pullRemoteState();
-          render();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_needs' }, () => {
+          scheduleRemoteRefresh(200);
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_settings' }, async () => {
-          await pullRemoteState();
-          render();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'shelter_settings' }, () => {
+          scheduleRemoteRefresh(200);
         })
-        .subscribe();
+        .subscribe((status) => {
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            window._dockpetRtSubscribed = false;
+            scheduleRemoteRefresh(1500);
+          }
+        });
     }
 
     function getUserBookedAnimalIds(shelterId) {
@@ -1803,7 +1843,7 @@
       ] : [
         { id: 'animals', icon: '🐾', label: 'Animaux' },
         { id: 'rdv', icon: '📅', label: alertBadge ? `RDV (${alertBadge})` : 'RDV' },
-        { id: 'needs', icon: '🎁', label: 'DONS' }
+        { id: 'needs', icon: '🎁', label: 'Besoins' }
       ];
       nav.className = `bg-white border-t border-slate-200 px-1.5 py-1.5 grid ${canManage ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shrink-0`;
       nav.innerHTML = tabs.map(t => `<button onclick="state.tab='${t.id}';render()" class="py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold ${state.tab===t.id?'text-white':'text-slate-600'}" style="${state.tab===t.id?`background:${s.accent}`:''}"><span>${t.icon}</span><span>${t.label}</span></button>`).join('');
